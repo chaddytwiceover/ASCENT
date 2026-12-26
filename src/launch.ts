@@ -6,6 +6,7 @@ export type Camera = "pad" | "chase" | "onboard";
 const deck = 1.2;
 const rulerTop = 700;
 const horizon = 0xe9b79b;
+const padAngle = 0.32;
 
 function noise(i: number) {
   const n = Math.sin(i * 78.233 + 43) * 43758.545;
@@ -135,7 +136,9 @@ function site() {
   );
   for (let i = 0; i < buildings.count; i++) {
     const a = noise(i + 11) * Math.PI * 2,
-      far = 130 + noise(i + 400) * 620,
+      // Keep the pad camera's line of sight clear.
+      near = Math.abs(a - padAngle) < 0.4,
+      far = (near ? 900 : 130) + noise(i + 400) * 620,
       tall = 5 + noise(i + 700) * 14;
     place.makeScale(10 + noise(i + 50) * 26, tall, 10 + noise(i + 70) * 26);
     place.setPosition(Math.sin(a) * far, tall / 2, Math.cos(a) * far);
@@ -198,16 +201,22 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     flame.position.y = base + 0.05;
     // Flicker depends on simulation time, so a paused run is a frozen frame.
     flame.scale.y = 0.92 + 0.08 * Math.sin(next.time * 47);
-    // The pad camera zooms in as the vehicle climbs, like a tracking lens.
-    const range = Math.hypot(9, mid - 3, 27);
+    // The pad camera backs away and zooms as the vehicle climbs, which keeps
+    // the vehicle side-on and the same size.
+    const back = 28 + next.height;
+    const range = Math.hypot(back, mid - 3);
     const fov =
-      next.mode === "pad" ? Math.max(5, Math.min(45, 1700 / range)) : 45;
+      next.mode === "pad" ? (Math.atan(12 / range) * 360) / Math.PI : 45;
     if (camera.fov !== fov) {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
     if (next.mode === "pad") {
-      camera.position.set(9, 3, 27);
+      camera.position.set(
+        Math.sin(padAngle) * back,
+        3,
+        Math.cos(padAngle) * back,
+      );
       camera.lookAt(0, mid + 1, 0);
     } else if (next.mode === "chase") {
       camera.position.set(13, mid + 5, 21);

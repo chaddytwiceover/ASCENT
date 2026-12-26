@@ -33,7 +33,7 @@ Frame rate on real GPUs and physical devices is unmeasured, since checks used so
 
 ## Phase 4
 
-Added the career: character creation with three backgrounds, five ranks, six contracts from named characters, a parts workshop with refunds, altitude calls with a one-time bonus, debriefs with the physical reason, a flight log and saved progress. Added three parts: Pulse 450, Frost cell and Halo frame. The original dashboard became the sandbox. The pad camera now zooms as it tracks.
+Added the career: character creation with three backgrounds, five ranks, six contracts from named characters, a parts workshop with refunds, altitude calls with a one-time bonus, debriefs with the physical reason, a flight log and saved progress. Added three parts: Pulse 450, Frost cell and Halo frame. The original dashboard became the sandbox. The pad camera now pulls back and zooms as it tracks.
 
 Saves use localStorage instead of the suggested IndexedDB because a career is a few kilobytes. XP, points and rank are derived from history rather than stored. A damaged save is copied aside and explained.
 
