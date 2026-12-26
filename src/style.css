@@ -225,6 +225,32 @@ b {
   width: 100%;
   height: 100%;
 }
+.window canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.window .hud {
+  background: #081727b8;
+  padding: 8px 12px;
+  border-radius: 6px;
+}
+.hud .strip {
+  display: block;
+  margin-top: 4px;
+}
+.window .cam {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cam select {
+  height: 34px;
+  padding: 0 8px;
+  background: #081727ce;
+  border-color: #496178;
+  font: 12px var(--mono);
+}
 .hud,
 .badge,
 .cam {

@@ -6,9 +6,9 @@ export default defineConfig({
   use: {
     baseURL: "http://localhost:5174",
     launchOptions: {
-      executablePath: existsSync("/usr/bin/chromium")
-        ? "/usr/bin/chromium"
-        : undefined,
+      executablePath: ["/usr/bin/chromium", "/opt/pw-browsers/chromium"].find(
+        (path) => existsSync(path),
+      ),
     },
   },
 });

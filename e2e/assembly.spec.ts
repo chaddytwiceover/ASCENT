@@ -26,7 +26,7 @@ for (const mobile of [false, true])
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
       if (!mobile) {
-        await page.locator("canvas").press("Shift+ArrowLeft");
+        await dialog.locator("canvas").press("Shift+ArrowLeft");
         await page.getByLabel("Zoom in").click();
         await page.getByLabel("Reset view").click();
       }

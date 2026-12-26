@@ -1,7 +1,7 @@
 import { Assembly } from "./Assembly";
 import { initial, assemble } from "./game/catalog";
 import { Boxes } from "lucide-react";
-import { useState, useEffect, useRef, useReducer } from "react";
+import { useState, useEffect, useMemo, useRef, useReducer } from "react";
 import {
   Activity,
   ArrowUp,
@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { forces, validate } from "./game/domain";
 import { Flight } from "./game/flight";
-import { Scene } from "./Scene";
+import { FlightView } from "./FlightView";
 
 const presets = [
   ["Nominal launch", "20000", "300000"],
@@ -42,6 +42,11 @@ export function App() {
   const [speed, rate] = useState(1);
   const [, refresh] = useReducer((n) => n + 1, 0);
   const dialog = useRef<HTMLDialogElement>(null);
+  // Manual scenarios have no assembled stack, so they show the default model.
+  const parts = useMemo(
+    () => assemble(attached ? design : initial).parts,
+    [attached, design],
+  );
   const running = flight?.status === "Running",
     paused = flight?.status === "Paused";
   useEffect(() => {
@@ -173,19 +178,22 @@ export function App() {
           </section>
           <section className="view">
             <div className="window">
-              <Scene
-                height={snap?.h ?? 0}
-                lit={!!flight && status !== "Aborted" && status !== "Fault"}
+              <FlightView
+                flight={flight}
+                status={status}
+                parts={parts}
+                assembled={attached}
               />
               <div className="hud">
                 <small>SIMULATION TIME</small>
                 <div>T+ {(snap?.t ?? 0).toFixed(2).padStart(5, "0")} s</div>
+                <small className="strip">
+                  ALT {(snap?.h ?? 0).toFixed(1)} m
+                  {f && ` / MASS ${format(scenario!.mass)} kg`}
+                </small>
               </div>
               <small role="status" className="badge online">
                 {running && flight?.lag ? "Catching up" : status}
-              </small>
-              <small className="cam">
-                CAM 01 &nbsp; / &nbsp; {snap?.h ? "ASCENT" : "LAUNCH PAD"}
               </small>
             </div>
             <div className="controls">
@@ -318,9 +326,12 @@ export function App() {
         </p>
         <p>
           Mass and thrust stay constant. Air resistance and fuel use are
-          excluded. The view is schematic. Each plot scales independently from
-          zero to its running maximum (minimum scale 1). Idle lines mark zero.
-          Pause or abort holds the last state.
+          excluded. The 3D view draws altitude to scale, 1 scene unit to 1
+          metre, beside a virtual ruler marked every 10 m up to 300 m. Vehicle
+          shape, terrain and flame are illustrative and never affect results.
+          The 2D schematic compresses altitude. Each plot scales independently
+          from zero to its running maximum (minimum scale 1). Idle lines mark
+          zero. Pause or abort holds the last state.
         </p>
       </dialog>
     </>

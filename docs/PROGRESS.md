@@ -18,3 +18,17 @@ Added ten fictional parts across five slots, live totals, compatibility feedback
 Lint, strict type checking, build and 10 unit/UI tests passed, including all 32 combinations. The lazy 3D bundle triggers Vite's size advisory at 559 kB minified (139 kB gzip). The existing Lucide warnings remain. Browser verification covers keyboard WebGL editing, touch selection with WebGL disabled and four dashboard viewport sizes. Physical touch hardware remains untested.
 
 Next milestone is the simulation-driven 3D flight view with camera switching, retaining the schematic fallback.
+
+## Phase 3
+
+Replaced the flight SVG with a 3D launch site driven by the running simulation. Added Pad, Chase and Onboard cameras, a true-scale altitude ruler, a time, altitude and mass readout and render interpolation. Assembled designs now fly as built. The SVG remains as the schematic option, the reduced-motion default and the fallback when WebGL is missing or lost mid-run. Hangar and flight share one vehicle builder.
+
+Lint, strict type checking, build and 12 unit/UI tests passed. All 9 Chromium cases passed. They compare the drawn altitude with telemetry when paused, complete, grounded and reset, across cameras and after switching to the schematic and back. The flight scene adds 4 kB to the existing lazy Three.js bundle, and the size advisory remains.
+
+Frame rate on real GPUs and physical devices is unmeasured, since checks used software rendering. There are no graphics quality presets yet. Runs still end at 10 s with fixed mass and thrust.
+
+## Direction
+
+26 December 2026: the project owner clarified that ASCENT is not an educational game. Its science should be understandable at IB and college freshman level. Where the blueprint calls for grading, competencies or lesson content, confirm scope before building it.
+
+Next milestone is the First Flight mission loop: briefing, prediction, result with its physical reason, retry and saved designs and history.

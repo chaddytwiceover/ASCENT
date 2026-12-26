@@ -10,7 +10,7 @@ For each dt = 1/120 s, update h by v dt + a dt²/2 using the previous v, then ad
 
 Check h = at²/2 and v = at within absolute error 0.000001 in SI units. For 20,000 kg and 300,000 N, W = 196,200 N, T/W ≈ 1.529, a = 5.19 m/s². At 10 s expect 259.5 m and 51.9 m/s. Both 150,000 N and 196,200 N give zero displacement.
 
-This short near-surface exercise ignores drag, changing gravity, mass loss, shutdown and lateral motion. Extreme inputs can exceed its physical validity. The picture uses a compressed tracking camera and reduced-motion mode holds the scene stationary. Use numeric outputs for comparisons. These are simulated values. Independent educator review remains necessary before classroom use.
+This short near-surface exercise ignores drag, changing gravity, mass loss, shutdown and lateral motion. Extreme inputs can exceed its physical validity. The 3D view places the vehicle at the simulated altitude with 1 scene unit per metre, and a virtual ruler marks every 10 m up to 300 m. Between physics steps it blends the previous and current altitude, so the drawing trails the newest state by at most one step. Telemetry never uses the blended value. The 2D schematic compresses altitude and stays still in reduced-motion mode. Use numeric outputs for comparisons. These are simulated values.
 
 ## Assembly inputs
 
