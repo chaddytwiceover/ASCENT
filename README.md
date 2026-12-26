@@ -1,14 +1,22 @@
-# ASCENT — Flight Dynamics Lab
+# ASCENT
 
-A local, single-page rocket building and launch game. The physics is real and pitched so an IB or first-year college student can follow it. Use Node 24 and npm 11. Run `npm ci`, then `npm run dev` and open the printed URL at /. No keys or backend required.
+A career RPG about building and launching rockets, played in the browser. You join the Meridian Flight Agency as an intern, take contracts, buy parts and work up to Mission Director. Real physics decides every launch, at a level an IB or first-year college student can follow.
 
-Choose Nominal launch, Underpowered or Balanced forces, or edit the SI inputs. Predict liftoff, start and compare the three traces. Reset clears the experiment and enables editing. Runs end after 10 simulated seconds. Reload discards state.
+Use Node 22 or 24. Run `npm ci`, then `npm run dev` and open the printed URL. No keys or backend required.
+
+## Career
+
+Create a character and pick a background with a perk. Accept a contract, fit parts in the hangar, call the altitude you expect at T+10 s, then launch. Contracts pay XP and research points once. XP raises your rank, which unlocks parts, and points buy them. Parts that aren't fitted refund in full. A failed flight costs nothing. Progress saves in this browser.
+
+## Sandbox
+
+Open **Sandbox** for free flight with every part and no objectives. Choose Nominal launch, Underpowered or Balanced forces, or edit mass and thrust in SI units. Reset clears the run and enables editing. Sandbox work isn't saved.
 
 ## Checks
 
-Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run smoke`. Playwright uses system Chromium at /usr/bin/chromium if present. Otherwise install the browser with `npx playwright install chromium`. The smoke suite starts Vite on port 5174 and writes screenshots in /tmp. Production output goes to dist/.
+Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run smoke`. Playwright uses system Chromium at /usr/bin/chromium if present. It also checks /opt/pw-browsers/chromium. Otherwise install the browser with `npx playwright install chromium`. The smoke suite starts Vite on port 5174 and writes screenshots in /tmp. Production output goes to dist/.
 
-The entry point is src/main.tsx. The dashboard consumes the independent src/game engine. See [science notes](docs/SCIENCE_MODEL.md) and [milestones](docs/PROGRESS.md).
+The entry point is src/main.tsx. Career rules are in src/game/career.ts and saves in src/storage.ts. The screens use the independent src/game engine. See [science notes](docs/SCIENCE_MODEL.md) and [milestones](docs/PROGRESS.md).
 
 ## Asset credits
 
@@ -20,8 +28,8 @@ The launch renders in 3D from the running simulation. Switch between Pad, Chase 
 
 ## Vehicle assembly
 
-Choose **Assemble vehicle** before starting a run. Select one part per slot. Drag to orbit, Shift-drag to pan, or use two fingers to pan and pinch to zoom. Focus the canvas and press arrow keys to pan or Shift with arrows to orbit. Zoom buttons and Reset view are also available. With WebGL unavailable, the editor shows a static schematic.
+Choose **Open hangar** in a career or **Assemble vehicle** in the sandbox before starting a run. Select one part per slot. Drag to orbit, Shift-drag to pan, or use two fingers to pan and pinch to zoom. Focus the canvas and press arrow keys to pan or Shift with arrows to orbit. Zoom buttons and Reset view are also available. With WebGL unavailable, the editor shows a static schematic.
 
-**Use design** copies the assembled mass and thrust to the experiment. Editing either value manually or choosing a preset detaches the design. Reopening assembly starts from the last applied stack in this session. Closing without applying discards draft changes. Reset a run before editing again.
+In the sandbox, **Use design** copies the assembled mass and thrust to the experiment. Editing either value manually or choosing a preset detaches the design. Reopening assembly starts from the last applied stack in this session. Closing without applying discards draft changes. Reset a run before editing again.
 
 The procedural 3D model uses Three.js and OrbitControls (MIT). Rendering loads on demand.

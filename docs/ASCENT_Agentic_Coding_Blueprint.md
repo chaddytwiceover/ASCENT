@@ -1,21 +1,23 @@
-# ASCENT — Aerospace Engineering Simulator
+# ASCENT — Aerospace Career RPG
 ## Agentic coding blueprint and game specification
-**Version:** 1.0 | **Status:** Greenfield implementation brief | **Target:** IB Diploma Programme students and first-year undergraduates
+**Version:** 1.1 | **Status:** In development, see PROGRESS.md | **Science level:** understandable to an IB student or college freshman
 
-> This file is the coding agent's project brief, implementation contract, and acceptance checklist. Build an original, scientifically informed educational spaceflight game, not a replica of an existing game. ASCENT is a working title; use a fictional space research agency and original branding. The experience is not an official NASA product.
+> **Scope change, 26 December 2026 (project owner):** ASCENT is a career-simulation RPG, not an educational game. Grading rubrics, competencies, curriculum mapping and teacher features are removed. IB / freshman level describes how complex the science may get.
+
+> This file is the coding agent's project brief, implementation contract, and acceptance checklist. Build an original, scientifically grounded spaceflight career RPG, not a replica of an existing game. ASCENT is a working title; use a fictional space research agency and original branding. The experience is not an official NASA product.
 
 ## 1. Product vision
 
 The player is an aerospace scientist advancing from research intern to mission director. They investigate phenomena, use equations to make predictions, assemble virtual spacecraft, run simulated experiments, launch missions, analyze telemetry and revise designs.
 
-**Design promise:** Understanding science makes the player better at the game. Science is the gameplay, not a quiz inserted between gameplay sections.
+**Design promise:** Real physics decides every outcome, so understanding it makes the player better at the job. There are no quizzes or lessons.
 
-- Genre: 3D engineering, laboratory, spaceflight and career simulation.
+- Genre: career-simulation RPG built on 3D engineering and spaceflight.
 - Platform: browser-first desktop/laptop; responsive tablet support and functional touch controls. Phones are a secondary target.
-- Audience: motivated secondary-school learners through introductory university STEM students.
-- Tone: contemporary scientific realism, accessible explanations, professional mission control, no cartoon mascots required.
+- Audience: players who enjoy space, building and management games. The science stays within reach of an IB student or college freshman.
+- Tone: contemporary scientific realism, accessible language, professional mission control, no cartoon mascots required.
 - Setting: fictional civilian research agency with Earth observation and exploration missions.
-- Scope boundary: virtual educational models only; no real-world propulsion manufacturing, propellant recipes, weapon systems or construction instructions.
+- Scope boundary: virtual game models only; no real-world propulsion manufacturing, propellant recipes, weapon systems or construction instructions.
 
 ## 2. Implementation directive for the coding agent
 
@@ -32,7 +34,7 @@ The player is an aerospace scientist advancing from research intern to mission d
 
 ## 3. Core loop and game states
 
-Mission briefing → preflight prediction → virtual assembly → simulation → telemetry analysis → revision → mission report → unlock.
+Mission briefing → preflight prediction → virtual assembly → simulation → telemetry analysis → revision → mission report → XP, research points, promotion and unlocks.
 
 State machine:
 
@@ -52,26 +54,26 @@ BOOT → HOME → BRIEFING → DESIGN → PREFLIGHT → READY
 - Launch starts only after a user action, never automatically.
 - Pause freezes simulation time, resume continues the same physical state.
 - Reset restores initial state; retry returns to the same design with previous report available.
-- A failed mission is a learning opportunity, not a game-over penalty.
+- A failed mission costs nothing but the attempt. It is never game over.
 - Mission results derive from simulated state and objectives, not scripted animation.
 
 ## 4. MVP: first playable vertical slice
 
 Implement a self-contained **First Flight** mission in a fictional virtual test environment.
 
-The learner must assemble a one-stage virtual rocket, predict whether it lifts off, run a vertical-flight simulation, and compare prediction to result.
+The player must assemble a one-stage virtual rocket, predict whether it lifts off, run a vertical-flight simulation, and compare prediction to result.
 
 ### Required screens
 
 | Screen | Required interactions |
 |---|---|
-| Home | Continue, start new session, academic/sandbox mode, settings |
-| Briefing | Mission objective, success conditions, learning goals, relevant formula cards |
+| Home | Continue, start new session, career/sandbox mode, settings |
+| Briefing | Mission objective, client, success conditions, rewards |
 | Assembly | 3D inspection orbit/pan/zoom, choose abstract engine/tank/body/payload modules, live mass and thrust-to-weight calculation |
 | Preflight | Prediction inputs, validity checks, warnings, launch/reset |
 | Flight | 3D vehicle, camera switching, pause/resume, time scale, live altitude/velocity/acceleration/mass telemetry, abort |
-| Debrief | Result and reason, prediction vs. measured result, plots, scientific feedback, revise/replay |
-| Progress | Completed missions, learning competencies, saved designs and mission reports |
+| Debrief | Result and reason, prediction vs. measured result, plots, rewards, promotion, revise/replay |
+| Headquarters | Character, rank, contract board, parts workshop, current rocket and flight log |
 
 ### MVP exclusions
 
@@ -82,10 +84,10 @@ No full planetary sandbox, multiplayer, real-time NASA feeds, procedural solar s
 - Launchable and underpowered designs are both possible.
 - Underpowered designs remain grounded rather than sinking below the terrain.
 - Simulation readings, graph points and final report agree.
-- Learner can revise an unsuccessful design and rerun the mission.
+- Player can revise an unsuccessful design and rerun the mission.
 - A reload restores the saved design and completed mission history.
 - Every displayed scientific value includes a unit and appropriate precision.
-- A student can finish the first mission without reading external documentation.
+- A player can finish the first mission without reading external documentation.
 
 ## 5. Recommended stack
 
@@ -113,8 +115,7 @@ src/
     simulation/           pure equations, integrator, events, fixed clock
     catalog/              fictional virtual component definitions
     missions/             objectives, predicates, seeded scenarios
-    assessment/           predictions, competencies, report scoring
-    progression/          unlock rules, career state
+    progression/          ranks, rewards, unlock rules, career state
   features/
     briefing/
     assembly/
@@ -125,7 +126,7 @@ src/
   rendering/              R3F scenes, cameras, vehicle visuals, effects
   components/             reusable accessible UI, plots, unit labels
   persistence/            save migrations, storage adapters
-  content/                lessons, hints, mission metadata
+  content/                characters, briefings, mission metadata
   tests/                  integration fixtures
 docs/
   PROGRESS.md
@@ -142,9 +143,9 @@ Use SI units internally: kg, m, s, N, m/s and m/s². Convert only at presentatio
 
 ### Level 1: vertical-flight fundamentals
 
-Teach Newton's laws, force balance, mass, gravity, acceleration, graph interpretation and experimental uncertainty.
+Covers Newton's laws, force balance, mass, gravity and acceleration.
 
-Use a clearly documented, abstract educational model:
+Use a clearly documented, abstract model:
 - Total mass is the sum of the virtual components and remaining simulated fuel.
 - Weight is W = m × g.
 - Thrust-to-weight ratio is T / W.
@@ -169,9 +170,9 @@ Add simplified virtual mass changes, atmospheric effects, energy, vectors, measu
 
 ### Level 3: orbital mechanics
 
-Introduce gravity as a central acceleration, vector states, orbital energy, circular orbits and conceptual maneuvers through abstract simulation controls. Use an educational two-body model and validate against analytic circular-orbit benchmarks. Report model limitations and energy drift. Separate planetary rendering scale from physical coordinates.
+Introduce gravity as a central acceleration, vector states, orbital energy, circular orbits and conceptual maneuvers through abstract simulation controls. Use a simplified two-body model and validate against analytic circular-orbit benchmarks. Report model limitations and energy drift. Separate planetary rendering scale from physical coordinates.
 
-Later missions may introduce lunar and planetary environments, using documented reference constants after independent educational-source verification. Do not claim exact ephemerides or NASA-grade fidelity.
+Later missions may introduce lunar and planetary environments, using documented reference constants after independent source verification. Do not claim exact ephemerides or NASA-grade fidelity.
 
 ### Simulation runtime contract
 
@@ -213,7 +214,7 @@ Define ValidatedScenario and related types in the domain; these interfaces are d
 
 A visual modular editor with snap points, compatibility checks and an inspectable virtual catalog.
 
-Component categories: nose/body, payload, abstract propulsion module, simulated resource tank and structural modules. Each component has an ID, display name, fictional label, mass, compatibility tags, cost/research points, visual variant and educational explanation. Abstract propulsion modules expose simulated force values.
+Component categories: nose/body, payload, abstract propulsion module, simulated resource tank and structural modules. Each component has an ID, display name, fictional label, mass, compatibility tags, cost/research points, visual variant and a short description. Abstract propulsion modules expose simulated force values.
 
 Requirements:
 - Recompute total mass and validity from the actual selected configuration.
@@ -223,58 +224,46 @@ Requirements:
 - Never connect appearance to fictional performance unless the catalog explicitly specifies that property.
 - MVP uses a constrained vertical stack, not a free-form CAD tool.
 
-## 8. Mission catalog and curriculum
+## 8. Mission catalog
 
-| Mission | Student task | Core learning outcome | Release |
+Contracts come from named characters at the fictional Meridian Flight Agency and open in story order. Each has measurable objectives and may require particular parts.
+
+| Chapter | Contracts | What the player masters | Release |
 |---|---|---|---|
-| M01 First Flight | Predict liftoff and achieve a scenario target | Forces, mass, acceleration | MVP |
-| M02 Flight Profile | Compare altitude and speed curves | Kinematics, graphs, model assumptions | 1 |
-| M03 Efficiency Lab | Compare virtual configurations under a resource limit | Optimization, energy, trade-offs | 1 |
-| M04 Edge of Space | Reach a virtual altitude objective | Atmospheric modeling and uncertainty | 2 |
-| M05 First Orbit | Achieve a stable simulated bound orbit | Vectors, gravitation, circular motion | 3 |
-| M06 Earth Observer | Fulfill a scientific satellite objective | Orbital periods and data collection | 3 |
-| M07 Lunar Explorer | Explore a second-body environment | Gravity, coordinate systems, mission planning | 4 |
-| M08 Planetary Research | Complete a simplified planetary science campaign | Systems thinking and data analysis | 4 |
+| 1 Test stand to Director | Static Fire, First Flight, Heavy Eyes, Gentle Hands, Sprint, The Director's Flight | Thrust, weight, mass and acceleration trade-offs | MVP |
+| 2 Flight profile | Fuel burn, engine cutoff, drag and descent | Changing mass, coasting, terminal speed | Next |
+| 3 Edge of Space | High-altitude flights | Thin atmosphere and efficiency | 2 |
+| 4 First Orbit, Earth Observer | Reach orbit and run a satellite job | Orbital speed and period | 3 |
+| 5 Lunar Explorer, Planetary Research | Missions beyond Earth | Other gravity fields and planning | 4 |
 
-Content should serve two levels:
-- **IB / guided:** labeled variables, worked examples, unit conversions, scaffolded predictions, uncertainty and evaluation prompts.
-- **College / advanced:** less scaffolding, vector notation, numerical methods, model comparison, quantitative explanation and optional challenge questions.
+Difficulty comes from tighter objectives, required parts and budgets. Do not gate play behind explanations or quizzes.
 
-Do not claim formal IB syllabus alignment, certification or institutional endorsement without independent review. Use learning outcomes as a proposed mapping, and provide accommodations without penalizing students for using accessibility features.
+## 9. Predictions and debrief
 
-## 9. Assessment and learning feedback
-
-Mission rubric:
-- Scientific reasoning and prediction: 30%.
-- Mission objective completion: 25%.
-- Engineering trade-offs and efficiency: 20%.
-- Data interpretation and uncertainty: 15%.
-- Simulated resource management: 10%.
-
-Score each criterion from explicit documented rules and cap results to 0–100. Missing criteria are flagged incomplete rather than guessed. For free-text explanations, store the response for teacher review; do not pretend a keyword matcher accurately grades reasoning. A failed flight can still demonstrate strong scientific reasoning.
+Before launch the player calls the altitude the rocket will reach. The first call on an untried mass and thrust earns a one-time bonus per contract when it lands within tolerance. Mission success never depends on the call.
 
 Debrief must show:
-1. Outcome and the physical reason.
-2. Student's saved preflight prediction and measured simulation result.
-3. Quantified discrepancy with units—the observed value may be zero, so percentage error must handle zero denominators.
-4. Interactive time-series plots (altitude, velocity and acceleration).
-5. Relevant formula/model assumptions.
-6. Suggested next experiment or revision.
-7. Breakdown of rubric and earned competency credit.
+1. Outcome and the physical reason, using the real numbers.
+2. Each objective, the measured value and whether it was met.
+3. The player's call, the result and the miss with units. The result may be zero, so percentages must handle a zero denominator.
+4. XP, research points and any promotion.
+5. Access to the altitude, velocity and acceleration plots.
 
-Hints escalate from a conceptual question to formula guidance to a worked example. Feedback should not shame learners. Sandbox disables formal grading but preserves experiment comparison.
+There are no grades or scores for reasoning.
 
 ## 10. Career, progression and saves
 
 Career tiers: Engineering Intern → Junior Scientist → Aerospace Engineer → Senior Research Scientist → Mission Director.
 
-- Unlock missions via demonstrated competency and completed prerequisites, not arbitrary repetitive grind.
+- The player creates a character with a name and a background. Each background has one perk. Perks may change prices or tolerances, never the physics.
+- Contracts pay XP and research points (RP) once. XP raises rank. Rank unlocks parts for sale, and RP buys them.
+- No grinding, and no dead ends. Unused parts refund in full, and automated tests must show that every background can finish the career.
 - No monetized progression, loot boxes or pay-to-win.
-- Keep career layer modest; do not delay the core scientific sandbox.
-- Persist schema-versioned profile, preferences, design configurations, mission attempts, predictions, telemetry summaries and unlocks.
-- Add export/import of validated JSON saves; add CSV telemetry export.
-- Include reset confirmation and safe fallback from corrupted saves.
-- No required login or collection of student personal information in the MVP.
+- Sandbox mode has every part and no objectives.
+- Persist a schema-versioned character, rocket, purchases, completed contracts and flight log. Derive XP, RP and rank from that history.
+- Later: export/import of validated JSON saves and CSV telemetry export.
+- Confirm before deleting a career. Fall back safely from corrupted saves and keep a copy.
+- No required login. The character name stays on the device.
 - Persist preferences for reduced motion, contrast, units display and graphics quality.
 
 ## 11. Art, UX and accessibility
@@ -310,11 +299,11 @@ Objectives, not claims of guaranteed device performance:
 | 1 Physics | Fixed-step vertical simulation, events, fixtures | Analytical examples, ground contact, pause/reset and determinism pass |
 | 2 Assembly | Component catalog, 3D stack, compatibility, live totals | Keyboard and touch-compatible design workflow; totals verified |
 | 3 Flight | 3D launch, independent clock, camera and telemetry | No scripted success; actual simulator drives visuals and outcome |
-| 4 Debrief/MVP | M01 briefing, prediction, rubric, graphs, save/retry | End-to-end first mission passes both success and failure paths |
+| 4 Debrief/MVP | Character, contracts, prediction, debrief, ranks, workshop, save/retry | A career runs end to end, including failure, retry and reload |
 | 5 Polish | Performance, accessibility, responsive UI, original assets | Device checks and no blocking defects |
-| 6 Expansion | M02/M03, experimentation, advanced level | New lessons are validated and replayable |
+| 6 Expansion | Chapter 2: fuel burn, cutoff, drag, descent | New physics matches analytic checks and contracts are winnable |
 | 7 Orbits | Two-body integrator, orbit scenarios, camera scale | Analytic tests and energy-drift bounds documented |
-| 8 Campaign | Additional missions, research progression, optional instructor exports | Content review, integration regression suite |
+| 8 Campaign | Additional chapters, characters and career events | Content review, integration regression suite |
 
 ## 14. Test matrix
 
@@ -325,7 +314,7 @@ Objectives, not claims of guaranteed device performance:
 - Underpowered rocket remains grounded.
 - Fixed-step determinism across frame scheduling and time-scale settings.
 - Pause/reset/abort and explicit terminal event behavior.
-- Rubric bounds, missing data handling and zero-denominator error logic.
+- One-time rewards, career solvability and zero-denominator error logic.
 - Save schema validation, migration and corrupted-data recovery.
 - Mission predicates, prerequisites and unlocks.
 
@@ -340,7 +329,7 @@ Objectives, not claims of guaranteed device performance:
 - No unexpected console errors or broken controls.
 
 ### Scientific review
-Document every model, assumptions, units, validity domain, numerical tolerances, sources and known departures from reality. A physics/STEM educator should independently review the content before classroom adoption. Keep accuracy claims proportionate to verified models.
+Document every model, assumptions, units, validity domain, numerical tolerances, sources and known departures from reality. Keep accuracy claims proportionate to verified models.
 
 ## 15. Definition of done for every change
 
@@ -355,8 +344,8 @@ Document every model, assumptions, units, validity domain, numerical tolerances,
 
 ## 16. Initial agent prompt
 
-Read this entire blueprint and repository instructions. Start with phases 0–1. Inspect the repo first, then implement the smallest runnable foundation and independently test the pure vertical-flight simulation. Add typed units, scenario validation, simple diagnostic UI, analytical fixtures and documentation. Only after these gates pass, implement the assembly and complete First Flight vertical slice in subsequent milestones. Use existing project conventions where compatible. Build original visuals, preserve learner agency, and never substitute superficial animations for calculated physical results. Report current project state, changed files, test commands/results, known defects and next prioritized tasks. Do not deploy, merge, or expand scope without the appropriate project authorization.
+Read this entire blueprint and repository instructions. Start with phases 0–1. Inspect the repo first, then implement the smallest runnable foundation and independently test the pure vertical-flight simulation. Add typed units, scenario validation, simple diagnostic UI, analytical fixtures and documentation. Only after these gates pass, implement the assembly and complete First Flight vertical slice in subsequent milestones. Use existing project conventions where compatible. Build original visuals, preserve player agency, and never substitute superficial animations for calculated physical results. Report current project state, changed files, test commands/results, known defects and next prioritized tasks. Do not deploy, merge, or expand scope without the appropriate project authorization.
 
 ## 17. Open product decisions
 
-Working assumptions chosen for this initial brief: fictional agency branding, desktop-first browser release, local-first single-player play, no mandatory backend, educational physics rather than research-grade aerospace simulation, and a vertical-flight-first MVP. Validate these with the project owner during development. Classroom adoption requirements, formal curriculum mapping, teacher dashboards, hosted student accounts, final title and detailed art budget remain open.
+Working assumptions chosen for this initial brief: fictional agency branding, desktop-first browser release, local-first single-player play, no mandatory backend, simplified real physics rather than research-grade aerospace simulation, and a vertical-flight-first MVP. Validate these with the project owner during development. Final title, hosted accounts and detailed art budget remain open.

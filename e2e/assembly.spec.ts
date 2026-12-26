@@ -13,7 +13,7 @@ for (const mobile of [false, true])
         await page.addInitScript(() => {
           HTMLCanvasElement.prototype.getContext = () => null;
         });
-      await page.goto("/");
+      await page.goto("/#sandbox");
       const open = page.getByRole("button", { name: "Assemble vehicle" });
       if (mobile) await open.tap();
       else await open.press("Enter");

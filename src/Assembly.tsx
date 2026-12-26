@@ -88,10 +88,13 @@ function Viewer({ parts }: { parts: Stack }) {
 
 export function Assembly({
   design,
+  owned,
   close,
   apply,
 }: {
   design: Design;
+  /** Career mode: which parts can be fitted. Omitted when everything can. */
+  owned?: (id: string) => boolean;
   close: () => void;
   apply: (d: Design) => void;
 }) {
@@ -137,8 +140,13 @@ export function Assembly({
                 }}
               >
                 {catalog[slot].map((p) => (
-                  <option key={p.id} value={p.id}>
+                  <option
+                    key={p.id}
+                    value={p.id}
+                    disabled={owned && !owned(p.id)}
+                  >
                     {p.name} · {p.mass.toLocaleString("en-US")} kg
+                    {owned && !owned(p.id) && " · Not owned"}
                   </option>
                 ))}
               </select>
@@ -154,7 +162,7 @@ export function Assembly({
               ["Weight", weight.toLocaleString("en-US") + " N"],
               ["Thrust", scenario.thrust.toLocaleString("en-US") + " N"],
               ["Thrust / weight", ratio.toFixed(3)],
-              ["Research cost", cost + " pts"],
+              ...(owned ? [] : [["Research cost", cost + " pts"]]),
             ].map(([name, value]) => (
               <div key={name}>
                 <dt>{name}</dt>

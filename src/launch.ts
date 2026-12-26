@@ -4,7 +4,7 @@ import { buildVehicle, cylinder, disposeTree, stackHeight } from "./vehicle";
 
 export type Camera = "pad" | "chase" | "onboard";
 const deck = 1.2;
-const rulerTop = 300;
+const rulerTop = 700;
 const horizon = 0xe9b79b;
 
 function noise(i: number) {
@@ -198,6 +198,14 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     flame.position.y = base + 0.05;
     // Flicker depends on simulation time, so a paused run is a frozen frame.
     flame.scale.y = 0.92 + 0.08 * Math.sin(next.time * 47);
+    // The pad camera zooms in as the vehicle climbs, like a tracking lens.
+    const range = Math.hypot(9, mid - 3, 27);
+    const fov =
+      next.mode === "pad" ? Math.max(5, Math.min(45, 1700 / range)) : 45;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
     if (next.mode === "pad") {
       camera.position.set(9, 3, 27);
       camera.lookAt(0, mid + 1, 0);

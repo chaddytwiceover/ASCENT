@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { App } from "./App";
+import { Lab } from "./Lab";
 it("blocks invalid setup and recovers", () => {
-  render(<App />);
+  render(<Lab />);
   const input = screen.getByLabelText("Vehicle mass");
   fireEvent.change(input, { target: { value: "0" } });
   expect(screen.getByRole("alert").textContent).toContain("mass");

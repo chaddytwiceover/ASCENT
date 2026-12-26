@@ -29,6 +29,16 @@ Frame rate on real GPUs and physical devices is unmeasured, since checks used so
 
 ## Direction
 
-26 December 2026: the project owner clarified that ASCENT is not an educational game. Its science should be understandable at IB and college freshman level. Where the blueprint calls for grading, competencies or lesson content, confirm scope before building it.
+26 December 2026: the project owner clarified that ASCENT is a career-simulation RPG, not an educational game. Its science should be understandable at IB and college freshman level. The blueprint is now version 1.1 with grading, competencies, curriculum and teacher features removed.
 
-Next milestone is the First Flight mission loop: briefing, prediction, result with its physical reason, retry and saved designs and history.
+## Phase 4
+
+Added the career: character creation with three backgrounds, five ranks, six contracts from named characters, a parts workshop with refunds, altitude calls with a one-time bonus, debriefs with the physical reason, a flight log and saved progress. Added three parts: Pulse 450, Frost cell and Halo frame. The original dashboard became the sandbox. The pad camera now zooms as it tracks.
+
+Saves use localStorage instead of the suggested IndexedDB because a career is a few kilobytes. XP, points and rank are derived from history rather than stored. A damaged save is copied aside and explained.
+
+Unit tests fly the full career for every background without bonuses, and check that contracts pay once, refunds, launch blocks and damaged saves. Browser tests play from character creation to the first promotion at 1440 and 390 px, including a failed flight, a retry and a reload.
+
+Open items: contract balance needs human playtesting. Leaving the page mid-flight discards that flight without logging it. There is no save export, sound or graphics quality setting.
+
+Next milestone is chapter 2: fuel burn, engine cutoff, drag and descent, which gives contracts more to vary than mass and thrust.
