@@ -42,3 +42,7 @@ Unit tests fly the full career for every background without bonuses, and check t
 Open items: contract balance needs human playtesting. Leaving the page mid-flight discards that flight without logging it. There is no save export, sound or graphics quality setting.
 
 Next milestone is chapter 2: fuel burn, engine cutoff, drag and descent, which gives contracts more to vary than mass and thrust.
+
+## Role research
+
+Researched the real jobs behind each rank and supporting character. Findings, a proposed three-path ladder and a build order are in CAREER_ROLES.md. The proposal awaits the project owner's decision and no code has changed.
