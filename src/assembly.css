@@ -1,0 +1,157 @@
+dialog.assembly {
+  width: min(1110px, 96vw);
+  max-width: 96vw;
+  padding: 0;
+  max-height: 94dvh;
+}
+.assembly .bar {
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+}
+.bench {
+  display: grid;
+  grid-template-columns: 268px 1fr 275px;
+}
+.catalog,
+.checks {
+  padding: 20px;
+}
+.catalog label {
+  margin: 0 0 14px;
+}
+.catalog select {
+  margin-top: 5px;
+  appearance: auto;
+  font-size: 14px;
+  padding: 0 6px;
+}
+.checks dl > div {
+  display: flex;
+  justify-content: space-between;
+  margin: 12px 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+.checks dd {
+  margin: 0;
+  font: 14px var(--mono);
+  color: #fff;
+}
+.checks button {
+  width: 100%;
+}
+.checks aside {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 20px;
+  font-size: 14px;
+  color: #c5d2e2;
+}
+.checks strong {
+  letter-spacing: 0;
+  font-size: 16px;
+  color: white;
+}
+.inspector {
+  position: relative;
+  background: radial-gradient(ellipse, #fbffff, #b2c5d5);
+  min-height: 410px;
+  overflow: hidden;
+}
+.inspector canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  inset: 0;
+}
+.inspector small,
+.inspector span,
+.tools {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  left: 14px;
+  color: #122c42;
+  font-weight: bold;
+}
+.inspector span {
+  bottom: 10px;
+  top: auto;
+  font-size: 12px;
+  background: #eefaffcc;
+  padding: 5px;
+  border-radius: 5px;
+}
+.tools {
+  display: grid;
+  gap: 5px;
+  left: auto;
+  right: 10px;
+}
+.tools button {
+  padding: 8px;
+  height: 36px;
+}
+.schematic {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 60px;
+}
+.schematic div {
+  border: 1px solid #263645;
+}
+.schematic div:first-child {
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.title button {
+  margin-left: auto;
+}
+@media (max-width: 930px) {
+  .bench {
+    grid-template-columns: 260px 1fr;
+  }
+  .checks {
+    grid-column: 1/-1;
+  }
+  .title small {
+    display: none;
+  }
+}
+@media (max-width: 650px) {
+  .bench {
+    display: flex;
+    flex-direction: column;
+  }
+  .inspector {
+    min-height: 390px;
+  }
+  .title {
+    flex-wrap: wrap;
+    gap: 0;
+    margin-bottom: 12px;
+  }
+  .title button {
+    margin: 0;
+  }
+  .assembly .bar {
+    position: sticky;
+    top: 0;
+    background: #101b2a;
+    z-index: 2;
+  }
+  .catalog {
+    padding-bottom: 0;
+  }
+}
+.assembly button {
+  float: none;
+}
+.tools button {
+  color: white;
+}
+.inspector canvas:focus-visible {
+  outline-offset: -4px;
+}
