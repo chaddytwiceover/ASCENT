@@ -46,3 +46,7 @@ Next milestone is chapter 2: fuel burn, engine cutoff, drag and descent, which g
 ## Role research
 
 Researched the real jobs behind each rank and supporting character. Findings, a proposed three-path ladder and a build order are in CAREER_ROLES.md. The proposal awaits the project owner's decision and no code has changed.
+
+## Visual identity proposal
+
+Researched game interface design (`reports/Game interface and visual identity.md`) and proposed an identity, The Working Chart, in `docs/identity/`. It covers logo, colour, type, components and mockups for desktop, portrait phone and landscape phone. No game code uses it yet. Not tested with players or on physical phones.
