@@ -1,33 +1,38 @@
 import { useEffect, useRef } from "react";
+import { CallChart, Portrait, RankBand } from "./art";
+import { num } from "./format";
 import { assemble } from "./game/catalog";
 import {
+  backgrounds,
   describe,
+  lookup,
   meets,
   ranks,
   readings,
   standing,
+  standRank,
   type Career,
   type Contract,
   type Report,
 } from "./game/career";
+import { labelThrust } from "./game/stand";
+import { Shell } from "./Shell";
 
-const n = (value: number, digits = 1) =>
-  value.toLocaleString("en-US", {
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
 function reason(r: Report) {
-  const { scenario, weight } = assemble(r.design);
-  const { mass, thrust } = scenario;
+  const { mass } = assemble(r.design).scenario;
+  const weight = mass * 9.81;
   if (!r.a)
-    return `Thrust of ${n(thrust, 0)} N never beat the rocket's ${n(weight, 0)} N weight, so the pad held it in place.`;
-  return `Thrust beat weight by ${n(thrust - weight, 0)} N. Spread over ${n(mass, 0)} kg, that accelerated the rocket at ${n(r.a, 2)} m/s² to ${n(r.h)} m and ${n(r.v)} m/s in ${n(r.t)} s.`;
+    return `Thrust never beat the rocket's ${num(weight)} N weight, so the pad held it in place.`;
+  return `Thrust beat weight by ${num(r.thrust - weight)} N. Spread over ${num(mass)} kg, that is ${num(r.a, 2)} m/s² for ${num(r.t, 1)} seconds.`;
 }
-const titles = {
-  success: "Contract complete",
-  missed: "Objective missed",
-  aborted: "Flight aborted",
-};
+function engineNews(r: Report) {
+  if (!r.a) return "";
+  const off = (r.thrust / labelThrust(r.design.Engine) - 1) * 100;
+  const name = lookup(r.design.Engine).part.name;
+  return Math.abs(off) < 0.05
+    ? `This ${name} matched its label.`
+    : `This ${name} gave ${num(r.thrust)} N, ${num(Math.abs(off), 1)}% ${off > 0 ? "over" : "under"} its label.`;
+}
 export function Debrief({
   report,
   contract,
@@ -40,73 +45,135 @@ export function Debrief({
   career: Career;
   retry: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    dialog.current?.showModal();
+    title.current?.focus();
+    scrollTo(0, 0);
   }, []);
   const { xp, rank } = standing(career);
   const promoted = xp - report.xp < ranks[rank].xp;
+  const next = ranks[rank + 1];
   const miss = Math.abs(report.predicted - report.h);
+  const won = report.outcome === "success";
+  const flew = report.outcome !== "aborted";
+  const tolerance = backgrounds[career.background].tolerance * 100;
+  const goal = contract.goals.find((g) => g.key === "h");
   return (
-    <dialog className="debrief" ref={dialog} aria-labelledby="debriefTitle">
-      <h2 id="debriefTitle">{titles[report.outcome]}</h2>
-      <p>{reason(report)}</p>
-      {report.outcome !== "aborted" && (
-        <>
-          <table>
-            <thead>
-              <tr>
-                <th>Objective</th>
-                <th>Measured</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {contract.goals.map((g) => (
-                <tr key={g.key}>
-                  <td>{describe(g)}</td>
-                  <td>
-                    {n(report[g.key], 2)} {readings[g.key][1]}
-                  </td>
-                  <td className={meets(g, report) ? "good" : "warn"}>
-                    {meets(g, report) ? "Met" : "Missed"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>
-            You called {n(report.predicted)} m and the rocket reached{" "}
-            {n(report.h)} m, a miss of {n(miss)} m
-            {report.h > 0 && ` (${n((miss / report.h) * 100)}%)`}.{" "}
-            {report.accurate ? "Good call." : "Outside the bonus range."}
+    <Shell at="" career>
+      <main className="page debrief">
+        <section>
+          <h1 ref={title} tabIndex={-1}>
+            {!flew
+              ? "Flight aborted"
+              : miss < 0.05
+                ? "Spot on"
+                : `You were ${num(miss, 1)} m off`}
+          </h1>
+          <p className="lead">
+            {won ? (
+              <b className="st ok">✓ Contract met</b>
+            ) : flew ? (
+              <b className="st no">✕ Contract missed</b>
+            ) : (
+              <b className="st wa">▲ No result</b>
+            )}{" "}
+            Called {num(report.predicted, 1)} m, flew {num(report.h, 1)} m.
           </p>
-        </>
-      )}
-      {report.xp > 0 && (
-        <p className="earned">
-          +{report.xp} XP{report.rp > 0 && `, +${report.rp} RP`}
-        </p>
-      )}
-      {promoted && <p className="promoted">Promoted to {ranks[rank].name}</p>}
-      <div className="actions">
-        <button
-          className={report.outcome === "success" ? "" : "primary"}
-          onClick={() => {
-            dialog.current?.close();
-            retry();
-          }}
-        >
-          {report.outcome === "success" ? "Fly again" : "Revise and retry"}
-        </button>
-        <button onClick={() => dialog.current?.close()}>View telemetry</button>
-        <a
-          className={report.outcome === "success" ? "button primary" : "button"}
-          href="#"
-        >
-          Back to headquarters
-        </a>
-      </div>
-    </dialog>
+          <div className="sheet">
+            <CallChart
+              call={report.predicted}
+              a={report.a}
+              t={report.t}
+              goal={goal?.min ?? goal?.max}
+              most={goal?.min === undefined}
+            />
+          </div>
+        </section>
+        <aside>
+          {promoted && (
+            <section className="promoted">
+              <RankBand rank={rank} width={40} height={130} />
+              <div>
+                <h2>Promoted to {ranks[rank].name}</h2>
+                <p>
+                  {rank === standRank
+                    ? "The test stand is open to you. Fire an engine before you fly it and you'll know what it really gives."
+                    : rank === ranks.length - 1
+                      ? "The office is yours."
+                      : "New parts are waiting in the hangar."}
+                </p>
+              </div>
+            </section>
+          )}
+          {flew && (
+            <>
+              <h2>Terms</h2>
+              <ul className="terms">
+                {contract.goals.map((g) => (
+                  <li key={g.key}>
+                    <span>{describe(g)}</span>
+                    <b>
+                      {num(report[g.key], 1)} {readings[g.key][1]}
+                    </b>
+                    {meets(g, report) ? (
+                      <b className="st ok">✓ Met</b>
+                    ) : (
+                      <b className="st no">✕ Missed</b>
+                    )}
+                  </li>
+                ))}
+                <li>
+                  <span>Your call, within {tolerance}%</span>
+                  <b>
+                    {report.h > 0
+                      ? `${num((miss / report.h) * 100, 1)}% off`
+                      : `${num(miss, 1)} m off`}
+                  </b>
+                  {report.accurate ? (
+                    <b className="st ok">✓ Close</b>
+                  ) : (
+                    <b className="st wa">▲ Wide</b>
+                  )}
+                </li>
+              </ul>
+              <p>
+                {reason(report)} {engineNews(report)}
+              </p>
+              <Portrait from={contract.from} size={48} />
+              <blockquote>“{won ? contract.win : contract.loss}”</blockquote>
+            </>
+          )}
+          {report.xp > 0 && (
+            <section className="badge earned">
+              {!promoted && <RankBand rank={rank} width={30} height={100} />}
+              <div>
+                <p className="pay">
+                  <b>+{report.xp} XP</b>
+                  {report.rp > 0 && <b>+{report.rp} RP</b>}
+                </p>
+                <progress
+                  aria-label="Progress to next rank"
+                  max={next ? next.xp - ranks[rank].xp : 1}
+                  value={next ? xp - ranks[rank].xp : 1}
+                />
+                <p>
+                  {next
+                    ? `${xp} XP. ${next.xp - xp} more to ${next.name}.`
+                    : `${xp} XP. Top rank.`}
+                </p>
+              </div>
+            </section>
+          )}
+          <div className="pair">
+            <button className={won ? "" : "go"} onClick={retry}>
+              {won ? "Fly again" : "Revise and retry"}
+            </button>
+            <a className={won ? "button go" : "button"} href="#">
+              Back to hub
+            </a>
+          </div>
+        </aside>
+      </main>
+    </Shell>
   );
 }

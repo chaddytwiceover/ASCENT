@@ -1,4 +1,6 @@
-import { assemble } from "./game/catalog";
+import { assemble, catalog } from "./game/catalog";
+import { hash } from "./game/random";
+import { allowance, burns, limits, type Test } from "./game/stand";
 import {
   backgrounds,
   contracts,
@@ -10,7 +12,7 @@ import {
 } from "./game/career";
 
 const key = "ascent.career";
-const version = 1;
+const version = 2;
 const outcomes = ["success", "missed", "aborted"];
 
 function check(ok: unknown): asserts ok {
@@ -27,21 +29,45 @@ function ids(value: unknown, known: string[]) {
 /** Rebuilds a career from untrusted JSON, or throws. */
 export function parse(text: string): Career {
   const data = JSON.parse(text);
-  check(data?.version === version);
+  // Version 1 had no engine variation, so its engines matched their labels.
+  const old = data?.version === 1;
+  check(old || data?.version === version);
   const known = contracts.map((c) => c.id);
   check(typeof data.name === "string" && data.name && data.name.length <= 24);
   check(Object.hasOwn(backgrounds, data.background));
   assemble(data.design);
   check(Array.isArray(data.log));
   const log = data.log.map((r: Report) => {
-    assemble(r.design);
+    const { scenario } = assemble(r.design);
+    const thrust = old ? scenario.thrust : r.thrust;
+    check(Number.isFinite(thrust));
     check(known.includes(r.contract) && outcomes.includes(r.outcome));
     check([r.predicted, r.t, r.h, r.v, r.a, r.xp, r.rp].every(Number.isFinite));
-    return { ...r, accurate: r.accurate === true };
+    return { ...r, thrust, accurate: r.accurate === true };
   });
+  const seed = old ? hash(data.name) : data.seed;
+  check(Number.isSafeInteger(seed) && seed >= 0);
+  const tests: Test[] = old ? [] : data.tests;
+  check(Array.isArray(tests));
+  for (const x of tests) {
+    check(
+      known.includes(x.contract) &&
+        catalog.Engine.some((e) => e.id === x.engine),
+    );
+    check(burns.includes(x.burn) && Number.isInteger(x.limit));
+    check(x.limit >= limits.min && x.limit <= limits.max);
+    check(tests.filter((y) => y.contract === x.contract).length <= allowance);
+  }
   const career: Career = {
     name: data.name,
     background: data.background,
+    seed,
+    tests: tests.map(({ contract, engine, burn, limit }) => ({
+      contract,
+      engine,
+      burn,
+      limit,
+    })),
     design: data.design,
     bought: ids(data.bought, Object.keys(store)),
     completed: ids(data.completed, known),

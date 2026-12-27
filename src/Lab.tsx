@@ -1,35 +1,18 @@
-import { Assembly } from "./Assembly";
-import { Debrief } from "./Debrief";
-import { Header } from "./Header";
-import { MissionPanel } from "./MissionPanel";
+import { useMemo, useRef, useState } from "react";
 import {
-  blockers,
-  owns,
-  type Career,
-  type Contract,
-  type Report,
-} from "./game/career";
-import { initial, assemble, type Design } from "./game/catalog";
-import { Boxes } from "lucide-react";
-import { useState, useEffect, useMemo, useRef, useReducer } from "react";
-import {
-  Activity,
-  ArrowUp,
   BookOpen,
-  Building2,
-  ChevronDown,
-  Gauge,
+  Boxes,
   Pause,
   Play,
   RotateCcw,
-  SlidersHorizontal,
   Square,
   X,
-  Zap,
 } from "lucide-react";
-import { forces, validate } from "./game/domain";
-import { Flight } from "./game/flight";
+import { Assembly } from "./Assembly";
 import { FlightView } from "./FlightView";
+import { initial, assemble } from "./game/catalog";
+import { forces, validate } from "./game/domain";
+import { Live, Speed, useRun } from "./useRun";
 
 const presets = [
   ["Nominal launch", "20000", "300000"],
@@ -37,275 +20,164 @@ const presets = [
   ["Balanced forces", "20000", "196200"],
 ];
 const metrics = [
-  ["h", "Altitude", "m", "#4bdefa", ArrowUp],
-  ["v", "Velocity", "m/s", "#a898ff", Gauge],
-  ["a", "Acceleration", "m/s²", "#ffb05a", Zap],
+  ["h", "Altitude", "m"],
+  ["v", "Velocity", "m/s"],
+  ["a", "Acceleration", "m/s²"],
 ] as const;
 function format(n: number) {
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
-export type Mission = {
-  career: Career;
-  contract: Contract;
-  onDesign: (design: Design) => void;
-  onFinish: (flight: Flight, predicted: number) => Report;
-};
-/** The flight console. Free play by default, or flying a contract. */
-export function Lab({ mission }: { mission?: Mission }) {
+/** The sandbox: every part, exact engines and no objectives. */
+export function Lab() {
   const [inputs, set] = useState(presets[0].slice(1));
   const [editing, edit] = useState(false);
-  const [sandboxDesign, save] = useState(initial);
-  const [linked, link] = useState(false);
-  const design = mission?.career.design ?? sandboxDesign;
-  const attached = !!mission || linked;
-  const [prediction, predict] = useState("");
-  const [report, file] = useState<Report | null>(null);
-  const [flight, select] = useState<Flight | null>(null);
-  const [speed, rate] = useState(1);
-  const [, refresh] = useReducer((n) => n + 1, 0);
+  const [design, save] = useState(initial);
+  const [attached, link] = useState(false);
+  const { flight, status: run, speed, rate, toggle, abort, reset } = useRun();
   const dialog = useRef<HTMLDialogElement>(null);
   // Manual scenarios have no assembled stack, so they show the default model.
   const parts = useMemo(
     () => assemble(attached ? design : initial).parts,
     [attached, design],
   );
-  const running = flight?.status === "Running",
-    paused = flight?.status === "Paused";
-  useEffect(() => {
-    if (!running || !flight) return;
-    let last = performance.now(),
-      published = last,
-      id = 0;
-    function frame(now: number) {
-      flight!.advance(Math.max(0, now - last) / 1000, speed);
-      last = now;
-      if (now - published >= 99 || flight!.status !== "Running") {
-        refresh();
-        published = now;
-      }
-      if (flight!.status === "Running") id = requestAnimationFrame(frame);
-    }
-    id = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(id);
-  }, [running, flight, speed]);
-  const ended =
-    !!flight && ["Complete", "Aborted", "Fault"].includes(flight.status);
-  const finish = mission?.onFinish;
-  const settled = useRef<Flight | null>(null);
-  useEffect(() => {
-    if (!ended || !flight || !finish || settled.current === flight) return;
-    settled.current = flight;
-    file(finish(flight, Number(prediction)));
-  }, [ended, flight, finish, prediction]);
-  function reset() {
-    select(null);
-    rate(1);
-    file(null);
-    if (mission) predict("");
-  }
+  const running = run === "Running",
+    paused = run === "Paused";
   let scenario, error;
   try {
-    scenario = mission
-      ? assemble(design).scenario
-      : validate(Number(inputs[0] || NaN), Number(inputs[1] || NaN));
+    scenario = validate(Number(inputs[0] || NaN), Number(inputs[1] || NaN));
   } catch (e) {
     error = (e as Error).message;
   }
-  const problems = mission ? blockers(mission.career, mission.contract) : [];
-  const predicted = prediction.trim() !== "" && Number(prediction) >= 0;
-  const cleared = !!scenario && (!mission || (!problems.length && predicted));
   const f = scenario && forces(scenario);
   const snap = flight?.snapshot;
   const preset = presets.findIndex(
     (p) => p[1] === inputs[0] && p[2] === inputs[1],
   );
-  const status = flight?.status ?? (error ? "Invalid" : "Ready");
+  const status = run ?? (error ? "Invalid" : "Ready");
   return (
     <>
-      <Header>
-        <a className="button" href="#">
-          <Building2 />
-          {mission ? "Headquarters" : "Career"}
-        </a>
-        <button onClick={() => dialog.current?.showModal()}>
-          <BookOpen />
-          Model guide
-        </button>
-      </Header>
-      <main className="wrap">
+      <main className="page sandbox">
         <div className="title">
-          <h1>{mission ? mission.contract.title : "Sandbox"}</h1>
+          <h1>Sandbox</h1>
           <button disabled={!!flight} onClick={() => edit(true)}>
             <Boxes />
-            {mission
-              ? "Open hangar"
-              : attached
-                ? "Edit design"
-                : "Assemble vehicle"}
+            {attached ? "Edit design" : "Assemble vehicle"}
           </button>
-          <small>EARTH &nbsp; / &nbsp; 9.81 m/s²</small>
+          <button onClick={() => dialog.current?.showModal()}>
+            <BookOpen />
+            Model guide
+          </button>
         </div>
         <div className="top">
-          {mission ? (
-            <MissionPanel
-              contract={mission.contract}
-              problems={problems}
-              prediction={prediction}
-              predict={predict}
-              locked={!!flight}
-              report={report}
-            />
-          ) : (
-            <section className="setup">
-              <h2>
-                <SlidersHorizontal />
-                Scenario setup
-              </h2>
-              <fieldset onChange={() => link(false)} disabled={!!flight}>
-                <label>
-                  Preset
-                  <div>
-                    <select
-                      value={attached ? -2 : preset}
-                      onChange={(e) => set(presets[+e.target.value].slice(1))}
-                    >
-                      {attached && (
-                        <option value="-2" disabled>
-                          Assembled vehicle
-                        </option>
-                      )}
-                      <option value="-1" disabled>
-                        Custom
+          <section className="setup">
+            <h2>Scenario setup</h2>
+            <fieldset onChange={() => link(false)} disabled={!!flight}>
+              <label>
+                Preset
+                <div>
+                  <select
+                    value={attached ? -2 : preset}
+                    onChange={(e) => set(presets[+e.target.value].slice(1))}
+                  >
+                    {attached && (
+                      <option value="-2" disabled>
+                        Assembled vehicle
                       </option>
-                      {presets.map(([p], i) => (
-                        <option key={p} value={i}>
-                          {p}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown />
+                    )}
+                    <option value="-1" disabled>
+                      Custom
+                    </option>
+                    {presets.map(([p], i) => (
+                      <option key={p} value={i}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </label>
+              {["Vehicle mass", "Engine thrust"].map((name, i) => (
+                <label key={name}>
+                  {name}
+                  <div>
+                    <input
+                      aria-label={name}
+                      type="number"
+                      step="any"
+                      value={inputs[i]}
+                      onChange={(e) =>
+                        set(
+                          inputs.map((x, j) => (i === j ? e.target.value : x)),
+                        )
+                      }
+                    />
+                    <span>{i ? "N" : "kg"}</span>
                   </div>
                 </label>
-                {["Vehicle mass", "Engine thrust"].map((name, i) => (
-                  <label key={name}>
-                    {name}
-                    <div>
-                      <input
-                        aria-label={name}
-                        type="number"
-                        step="any"
-                        value={inputs[i]}
-                        onChange={(e) =>
-                          set(
-                            inputs.map((x, j) =>
-                              i === j ? e.target.value : x,
-                            ),
-                          )
-                        }
-                      />
-                      <span>{i ? "N" : "kg"}</span>
-                    </div>
-                  </label>
-                ))}
-              </fieldset>
-              {error ? (
-                <p role="alert">{error}</p>
-              ) : (
-                f && (
-                  <div className="summary">
-                    <div>
-                      Weight<b>{format(f.weight)} N</b>
-                    </div>
-                    <div>
-                      Thrust-to-weight
-                      <b className={f.a ? "" : "warn"}>{f.ratio.toFixed(3)}</b>
-                    </div>
-                    <small className={f.a ? "online" : "online warn"}>
-                      {f.a ? "Liftoff possible" : "Ground supported"}
-                    </small>
+              ))}
+            </fieldset>
+            {error ? (
+              <p role="alert">{error}</p>
+            ) : (
+              f && (
+                <div className="summary">
+                  <div>
+                    Weight<b>{format(f.weight)} N</b>
                   </div>
-                )
-              )}
-            </section>
-          )}
+                  <div>
+                    Thrust-to-weight
+                    <b className={f.a ? "" : "warn"}>{f.ratio.toFixed(3)}</b>
+                  </div>
+                  <small className={f.a ? "st ok" : "st wa"}>
+                    {f.a ? "✓ Liftoff possible" : "▲ Ground supported"}
+                  </small>
+                </div>
+              )
+            )}
+          </section>
           <section className="view">
             <div className="window">
               <FlightView
                 flight={flight}
                 status={status}
                 parts={parts}
-                assembled={attached}
+                rank={3}
               />
-              <div className="hud">
-                <small>SIMULATION TIME</small>
-                <div>T+ {(snap?.t ?? 0).toFixed(2).padStart(5, "0")} s</div>
-                <small className="strip">
-                  ALT {(snap?.h ?? 0).toFixed(1)} m
-                  {f && ` / MASS ${format(scenario!.mass)} kg`}
-                </small>
+              <div className="hud plate" data-theme="dark">
+                <b>
+                  <Live value={"T+" + (snap?.t ?? 0).toFixed(1)} /> s
+                </b>
+                <b>
+                  <Live value={(snap?.h ?? 0).toFixed(1)} /> m
+                </b>
               </div>
-              <small role="status" className="badge online">
+              <small role="status" className="flag plate" data-theme="dark">
                 {running && flight?.lag ? "Catching up" : status}
               </small>
             </div>
             <div className="controls">
               <button
-                className="primary"
-                disabled={!cleared || (!!flight && !running && !paused)}
-                onClick={() => {
-                  const next = flight ?? new Flight(scenario!);
-                  if (running) next.pause();
-                  else next.start();
-                  select(next);
-                  refresh();
-                }}
+                className="go"
+                disabled={!scenario || (!!flight && !running && !paused)}
+                onClick={() => toggle(scenario!)}
               >
                 {running ? <Pause /> : <Play />}
-                {running
-                  ? "Pause"
-                  : paused
-                    ? "Resume"
-                    : mission
-                      ? "Launch"
-                      : "Start simulation"}
+                {running ? "Pause" : paused ? "Resume" : "Start simulation"}
               </button>
-              <button
-                disabled={!flight || (!!mission && !ended)}
-                onClick={reset}
-              >
+              <button disabled={!flight} onClick={reset}>
                 <RotateCcw />
                 Reset
               </button>
-              <button
-                disabled={!running && !paused}
-                onClick={() => {
-                  flight?.abort();
-                  refresh();
-                }}
-              >
+              <button disabled={!running && !paused} onClick={abort}>
                 <Square />
                 Abort
               </button>
-              <select
-                aria-label="Simulation speed"
-                value={speed}
-                onChange={(e) => rate(+e.target.value)}
-              >
-                {[0.5, 1, 2, 5].map((n) => (
-                  <option key={n} value={n}>
-                    {n}×
-                  </option>
-                ))}
-              </select>
+              <Speed value={speed} change={rate} />
             </div>
           </section>
         </div>
-        <h2 className="tele">
-          <Activity />
-          Flight telemetry<small>10 Hz &nbsp; / &nbsp; 10 s RUN</small>
-        </h2>
+        <h2 className="tele">Flight telemetry</h2>
         <div className="plots">
-          {metrics.map(([key, name, unit, color, Icon]) => {
+          {metrics.map(([key, name, unit]) => {
             const max = Math.max(
               1,
               ...(flight?.history.map((s) => s[key]) ?? []),
@@ -315,12 +187,10 @@ export function Lab({ mission }: { mission?: Mission }) {
               .join(" ");
             return (
               <section key={key}>
-                <h3>
-                  <Icon color={color} />
-                  {name}
-                </h3>
-                <div className="value" style={{ color }}>
-                  {snap ? snap[key].toFixed(2) : "0.00"} <span>{unit}</span>
+                <h3>{name}</h3>
+                <div className="value">
+                  <Live value={snap ? snap[key].toFixed(2) : "0.00"} />{" "}
+                  <small>{unit}</small>
                 </div>
                 <svg
                   className="chart"
@@ -330,13 +200,13 @@ export function Lab({ mission }: { mission?: Mission }) {
                 >
                   <path
                     d="M0 5H300M0 35H300M0 65H300M75 0V65M150 0V65M225 0V65"
-                    stroke="#2b3949"
+                    stroke="var(--hairline)"
                     strokeDasharray="3 3"
                   />
                   <polyline
                     points={points || "0,65 300,65"}
-                    stroke={color}
-                    strokeWidth="2"
+                    stroke="var(--ink)"
+                    strokeWidth="3"
                     fill="none"
                     opacity={points ? 1 : 0.55}
                   />
@@ -354,28 +224,14 @@ export function Lab({ mission }: { mission?: Mission }) {
       {editing && (
         <Assembly
           design={design}
-          owned={mission && ((id) => owns(mission.career, id))}
           close={() => edit(false)}
           apply={(d) => {
-            if (mission) {
-              mission.onDesign(d);
-              edit(false);
-              return;
-            }
             const { scenario } = assemble(d);
             save(d);
             set([String(scenario.mass), String(scenario.thrust)]);
             link(true);
             edit(false);
           }}
-        />
-      )}
-      {mission && report && (
-        <Debrief
-          report={report}
-          contract={mission.contract}
-          career={mission.career}
-          retry={reset}
         />
       )}
       <dialog ref={dialog}>
@@ -385,8 +241,8 @@ export function Lab({ mission }: { mission?: Mission }) {
         <h2>Model guide</h2>
         <p>
           Every run lasts 10 seconds from rest. In the sandbox, choose a preset
-          or edit mass and thrust. On a contract, fit parts in the hangar and
-          log a predicted altitude before launch.
+          or edit mass and thrust, and engines deliver exactly what their labels
+          say. On a contract, each engine is up to 3% above or below its label.
         </p>
         <p>
           Weight = mass × 9.81 m/s². Thrust divided by weight is a unitless
@@ -397,11 +253,11 @@ export function Lab({ mission }: { mission?: Mission }) {
         <p>
           Mass and thrust stay constant. Air resistance and fuel use are
           excluded. The 3D view draws altitude to scale, 1 scene unit to 1
-          metre, beside a virtual ruler marked every 10 m up to 700 m. Vehicle
-          shape, terrain and flame are illustrative and never affect results.
-          The 2D schematic compresses altitude. Each plot scales independently
-          from zero to its running maximum (minimum scale 1). Idle lines mark
-          zero. Pause or abort holds the last state.
+          metre, beside a ruler marked every 10 m up to 700 m. Vehicle shape,
+          terrain and flame are illustrative and never affect results. The 2D
+          schematic compresses altitude. Each plot scales independently from
+          zero to its running maximum (minimum scale 1). Idle lines mark zero.
+          Pause or abort holds the last state.
         </p>
       </dialog>
     </>

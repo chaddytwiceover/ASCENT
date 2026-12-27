@@ -50,3 +50,19 @@ Researched the real jobs behind each rank and supporting character. Findings, a 
 ## Visual identity proposal
 
 Researched game interface design (`reports/Game interface and visual identity.md`) and proposed an identity, The Working Chart, in `docs/identity/`. It covers logo, colour, type, components and mockups for desktop, portrait phone and landscape phone. No game code uses it yet. Not tested with players or on physical phones.
+
+## The Working Chart in the game
+
+The project owner approved the identity and the three-path career on 27 December 2026. Every screen now uses the identity, in day and night, with separate arrangements for desktop, portrait phone and landscape phone. The hub, contracts, hangar and log are separate places. Missions fill the screen. The player's call appears in the 3D scene, on the altitude scale and in the debrief.
+
+## Career step A: test firings
+
+Engines vary by up to 3% from their labels. Test Engineers, the rank formerly called Junior Scientist, can spend two firings per contract to measure one, choosing burn time and shutdown limit. Mara questions hopeless launches until Aerospace Engineer. Three goals dropped slightly so every contract stays achievable with the weakest engine: Heavy Eyes 150 to 140 m, Gentle Hands 100 to 90 m and The Director's Flight 600 to 570 m. The one-time call bonus now also needs the contract to be met.
+
+Saves moved to version 2. Version 1 careers upgrade on load, keep their history and get a seed from their name.
+
+Unit tests finish the career with every background across five seeds, including ones picked for nearly the weakest and strongest engines, and check that estimates are honest and the shutdown limit is a real trade-off. Browser tests play from recruit to a test firing on desktop, portrait and landscape.
+
+Open items: difficulty needs human playtesting. Physical phones and real GPU frame rate are untested. Leaving mid-flight still discards the flight.
+
+Next milestone is step B: fuel burn, engine cutoff, drag and descent.

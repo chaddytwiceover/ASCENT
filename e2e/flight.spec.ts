@@ -2,6 +2,11 @@ import { test, expect, type Page } from "@playwright/test";
 const canvas = (page: Page) => page.locator(".window canvas");
 const telemetry = async (page: Page) =>
   parseFloat(await page.locator(".value").first().innerText());
+const camera = (page: Page, name: string) =>
+  page
+    .getByRole("group", { name: "Camera" })
+    .getByRole("button", { name, exact: true })
+    .click();
 
 test("simulator drives the 3D flight across cameras", async ({ page }) => {
   test.setTimeout(90000);
@@ -25,14 +30,14 @@ test("simulator drives the 3D flight across cameras", async ({ page }) => {
   // The drawn altitude lags by less than one 1/120 s step and holds on pause.
   const drawn = await canvas(page).getAttribute("data-altitude");
   expect(Math.abs(Number(drawn) - (await telemetry(page)))).toBeLessThan(0.5);
-  for (const view of ["chase", "onboard", "pad"]) {
-    await page.getByLabel("Camera", { exact: true }).selectOption(view);
+  for (const view of ["Chase", "Onboard", "Pad"]) {
+    await camera(page, view);
     await expect(canvas(page)).toHaveAttribute("data-altitude", drawn!);
     await page.screenshot({ path: "/tmp/flight-" + view + ".png" });
   }
-  await page.getByLabel("Camera", { exact: true }).selectOption("schematic");
+  await camera(page, "2D");
   await expect(canvas(page)).toHaveCount(0);
-  await page.getByLabel("Camera", { exact: true }).selectOption("chase");
+  await camera(page, "Chase");
   await expect(canvas(page)).toHaveAttribute("data-altitude", drawn!);
 
   await page.getByLabel("Simulation speed").selectOption("5");
@@ -42,7 +47,7 @@ test("simulator drives the 3D flight across cameras", async ({ page }) => {
   });
   await expect(canvas(page)).toHaveAttribute("data-altitude", "259.50");
   await page.screenshot({ path: "/tmp/flight-complete.png" });
-  await page.getByLabel("Camera", { exact: true }).selectOption("pad");
+  await camera(page, "Pad");
   await page.screenshot({ path: "/tmp/flight-high.png" });
   await page.getByRole("button", { name: "Reset" }).click();
   await expect(canvas(page)).toHaveAttribute("data-altitude", "0.00");
@@ -54,10 +59,11 @@ test("underpowered assembled vehicle stays on the pad", async ({ page }) => {
   await page.goto("/#sandbox");
   await expect(canvas(page)).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "Assemble vehicle" }).click();
-  await page.getByLabel("Engine", { exact: true }).selectOption("e2");
-  await page.getByLabel("Payload", { exact: true }).selectOption("p2");
+  await page.getByRole("button", { name: "Fit Pulse 150" }).click();
+  await page.getByRole("button", { name: "Payload: Iris imager" }).click();
+  await page.getByRole("button", { name: "Fit Survey array" }).click();
   await page.getByText("Use design").click();
-  await expect(page.locator(".cam")).toContainText("Assembled vehicle");
+  await expect(page.getByLabel("Preset")).toHaveValue("-2");
   await page.getByLabel("Simulation speed").selectOption("5");
   await page.getByText("Start simulation").click();
   await expect(page.getByRole("status")).toHaveText("Complete", {

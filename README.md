@@ -6,7 +6,11 @@ Use Node 22 or 24. Run `npm ci`, then `npm run dev` and open the printed URL. No
 
 ## Career
 
-Create a character and pick a background with a perk. Accept a contract, fit parts in the hangar, call the altitude you expect at T+10 s, then launch. Contracts pay XP and research points once. XP raises your rank, which unlocks parts, and points buy them. Parts that aren't fitted refund in full. A failed flight costs nothing. Progress saves in this browser.
+Create a character and pick a background with a perk. Accept a contract, fit parts in the hangar, call the altitude you expect at T+10 s, then launch. Your call shows as a magenta line in the sky, and the debrief opens with how close you came. Contracts pay XP and research points once. XP raises your rank, which unlocks parts, and points buy them. Parts that aren't fitted refund in full. A failed flight costs nothing. Progress saves in this browser.
+
+## Test stand
+
+No engine matches its label exactly. Each one is up to 3% stronger or weaker, fixed for that career and contract. From Test Engineer you get two test firings per contract. Pick a burn time and a shutdown limit: longer burns measure thrust better, but the pump heats up and may run away. Until Aerospace Engineer, Mara also questions a launch that can't meet its terms.
 
 ## Sandbox
 
@@ -20,15 +24,15 @@ The entry point is src/main.tsx. Career rules are in src/game/career.ts and save
 
 ## Asset credits
 
-Original SVG launch scene and ASCENT mark. Lucide icons (ISC, including Feather icons under MIT), IBM Plex Mono and Barlow Condensed (SIL OFL 1.1) are bundled from npm. See installed packages for license texts.
+Original SVG launch scene, portraits and ASCENT mark. The look follows [the visual identity](docs/identity/README.md). Lucide icons (ISC, including Feather icons under MIT), Special Gothic, Atkinson Hyperlegible Next and B612 Mono (SIL OFL 1.1) are bundled from npm. See installed packages for license texts.
 
 ## Flight view
 
-The launch renders in 3D from the running simulation. Switch between Pad, Chase and Onboard cameras or the 2D schematic at any time, including while paused. An assembled design flies as built. Presets and manual values show the default vehicle. If WebGL is unavailable or lost, the schematic takes over and the run continues. With reduced motion enabled the view starts on the still schematic.
+The launch renders in 3D from the running simulation. Switch between Pad, Chase and Onboard cameras or the 2D schematic at any time, including while paused. The rocket carries your rank on its livery. An assembled design flies as built. Presets and manual values show the default vehicle. If WebGL is unavailable or lost, the schematic takes over and the run continues. With reduced motion enabled the view starts on the still schematic.
 
 ## Vehicle assembly
 
-Choose **Open hangar** in a career or **Assemble vehicle** in the sandbox before starting a run. Select one part per slot. Drag to orbit, Shift-drag to pan, or use two fingers to pan and pinch to zoom. Focus the canvas and press arrow keys to pan or Shift with arrows to orbit. Zoom buttons and Reset view are also available. With WebGL unavailable, the editor shows a static schematic.
+Open the **Hangar** in a career or **Assemble vehicle** in the sandbox before starting a run. Select one part per slot. Drag to orbit, Shift-drag to pan, or use two fingers to pan and pinch to zoom. Focus the canvas and press arrow keys to pan or Shift with arrows to orbit. Zoom buttons and Reset view are also available. With WebGL unavailable, the editor shows a static schematic.
 
 In the sandbox, **Use design** copies the assembled mass and thrust to the experiment. Editing either value manually or choosing a preset detaches the design. Reopening assembly starts from the last applied stack in this session. Closing without applying discards draft changes. Reset a run before editing again.
 

@@ -1,10 +1,19 @@
 import { assemble, catalog, slots, type Design } from "./catalog";
-import { forces } from "./domain";
+import { forces, validate, type Scenario } from "./domain";
 import type { Flight } from "./flight";
+import {
+  allowance,
+  bench,
+  estimate,
+  labelThrust,
+  spread,
+  type Estimate,
+  type Test,
+} from "./stand";
 
 export const ranks = [
   { name: "Engineering Intern", xp: 0 },
-  { name: "Junior Scientist", xp: 100 },
+  { name: "Test Engineer", xp: 100 },
   { name: "Aerospace Engineer", xp: 250 },
   { name: "Senior Research Scientist", xp: 400 },
   { name: "Mission Director", xp: 600 },
@@ -43,6 +52,9 @@ export type Contract = {
   title: string;
   from: string;
   brief: string;
+  /** What the client says afterwards. */
+  win: string;
+  loss: string;
   goals: Goal[];
   /** Parts the client insists on. Checked before launch. */
   carry: string[];
@@ -57,6 +69,8 @@ export const contracts: Contract[] = [
     from: "Mara Voss, Test Stand Lead",
     brief:
       "First day, so let's keep it on the ground. Run a full 10-second burn without the rocket leaving my pad. I mean it about the pad.",
+    win: "Pad's still here. So are you. Good start.",
+    loss: "I asked for one thing, and it was the pad.",
     goals: [{ key: "h", max: 0 }],
     carry: [],
     xp: 40,
@@ -68,6 +82,8 @@ export const contracts: Contract[] = [
     from: "Mara Voss, Test Stand Lead",
     brief:
       "Pad survived. Now I want one in the air. Get above 200 metres in 10 seconds. The engine you just burned can't lift that stack, so visit the hangar first.",
+    win: "That's how it's done. Try not to look so surprised.",
+    loss: "Still on the ground, or near enough. Check what you're lifting.",
     goals: [{ key: "h", min: 200 }],
     carry: [],
     xp: 60,
@@ -78,8 +94,10 @@ export const contracts: Contract[] = [
     title: "Heavy Eyes",
     from: "Dr. Ilan Okoro, Earth Observation",
     brief:
-      "My Survey array weighs 4,200 kg and everyone keeps telling me it's too heavy to fly. Prove them wrong. I need 150 metres for a clean look at the valley.",
-    goals: [{ key: "h", min: 150 }],
+      "My Survey array weighs 4,200 kg and everyone keeps telling me it's too heavy to fly. Prove them wrong. I need 140 metres for a clean look at the valley.",
+    win: "Told them. The pictures are beautiful.",
+    loss: "Close, but I can't photograph a valley from down there.",
+    goals: [{ key: "h", min: 140 }],
     carry: ["p2"],
     xp: 70,
     rp: 20,
@@ -89,9 +107,11 @@ export const contracts: Contract[] = [
     title: "Gentle Hands",
     from: "Dr. Ilan Okoro, Earth Observation",
     brief:
-      "The Iris imager has a cracked mount and no time for repairs. Keep acceleration at 3 m/s² or less, but still clear 100 metres. Yes, extra weight is allowed.",
+      "The Iris imager has a cracked mount and no time for repairs. Keep acceleration at 3 m/s² or less, but still clear 90 metres. Yes, extra weight is allowed.",
+    win: "Not one new crack. I may hug the engine.",
+    loss: "That was no good for Iris. Gentle, but still high enough.",
     goals: [
-      { key: "h", min: 100 },
+      { key: "h", min: 90 },
       { key: "a", max: 3 },
     ],
     carry: ["p1"],
@@ -104,6 +124,8 @@ export const contracts: Contract[] = [
     from: "Juno Reyes, Range Operations",
     brief:
       "Weather gives us one short window. I need a rocket past 500 metres in 10 seconds and moving at 100 m/s or better. Bring a bigger engine.",
+    win: "Window's closed and we made it with time to spare.",
+    loss: "Too slow. The weather won't wait for us.",
     goals: [
       { key: "h", min: 500 },
       { key: "v", min: 100 },
@@ -117,8 +139,10 @@ export const contracts: Contract[] = [
     title: "The Director's Flight",
     from: "Director Amara Lind",
     brief:
-      "I'm retiring, and the board wants to see who should replace me. Fly the Survey array under a Summit fairing past 600 metres. Every kilogram will matter.",
-    goals: [{ key: "h", min: 600 }],
+      "I'm retiring, and the board wants to see who should replace me. Fly the Survey array under a Summit fairing past 570 metres. Every kilogram will matter.",
+    win: "Well. I'd better clear my desk.",
+    loss: "The board is patient. Once. Go again.",
+    goals: [{ key: "h", min: 570 }],
     carry: ["p2", "b2"],
     xp: 200,
     rp: 0,
@@ -147,6 +171,8 @@ export function lookup(id: string) {
 export type Report = {
   contract: string;
   design: Design;
+  /** What the engine really delivered, in newtons. */
+  thrust: number;
   outcome: "success" | "missed" | "aborted";
   predicted: number;
   t: number;
@@ -160,6 +186,9 @@ export type Report = {
 export type Career = {
   name: string;
   background: Background;
+  /** Fixes how this career's engines and tests turn out. */
+  seed: number;
+  tests: Test[];
   design: Design;
   bought: string[];
   completed: string[];
@@ -175,10 +204,16 @@ export const issued: Design = {
   Structure: "s2",
   Engine: "e2",
 };
-export function recruit(name: string, background: Background): Career {
+export function recruit(
+  name: string,
+  background: Background,
+  seed = Math.floor(Math.random() * 1e9),
+): Career {
   return {
     name: name.trim().slice(0, 24) || "Rookie",
     background,
+    seed,
+    tests: [],
     design: issued,
     bought: [],
     completed: [],
@@ -242,6 +277,59 @@ export function describe({ key, min, max }: Goal) {
   if (key === "h" && max === 0) return "Stay on the pad for the full 10 s";
   return `${name}: ${min === undefined ? "at most " + max : "at least " + min} ${unit}`;
 }
+/** Rank that opens the test stand. */
+export const standRank = 1;
+/** Mara watches over launches until this rank. */
+const soloRank = 2;
+
+const engineBench = (career: Career, contract: string) =>
+  bench(career.seed, career.tests, contract, career.design.Engine);
+/** What will really fly. Never show its thrust before the flight. */
+export function flightScenario(career: Career, contract: Contract): Scenario {
+  const { mass } = assemble(career.design).scenario;
+  return validate(mass, engineBench(career, contract.id).thrust);
+}
+/** The best the player can know about the fitted engine's thrust. */
+export function knownThrust(career: Career, contract: Contract): Estimate {
+  const { samples, thrust } = engineBench(career, contract.id);
+  const engine = career.design.Engine;
+  const flown = career.log.some(
+    (r) =>
+      r.contract === contract.id &&
+      r.design.Engine === engine &&
+      r.thrust === thrust &&
+      r.a > 0,
+  );
+  return flown
+    ? { thrust, error: 0, source: "flight" }
+    : estimate(engine, samples);
+}
+export const firingsLeft = (career: Career, contract: Contract) =>
+  allowance - career.tests.filter((x) => x.contract === contract.id).length;
+export function test(
+  career: Career,
+  contract: Contract,
+  burn: number,
+  limit: number,
+): Career {
+  if (standing(career).rank < standRank || firingsLeft(career, contract) < 1)
+    return career;
+  const engine = career.design.Engine;
+  return {
+    ...career,
+    tests: [...career.tests, { contract: contract.id, engine, burn, limit }],
+  };
+}
+/** Mara asks once when no engine within its label's spread could do the job. */
+export function doubtful(career: Career, contract: Contract) {
+  if (standing(career).rank >= soloRank) return false;
+  const { mass } = assemble(career.design).scenario;
+  const label = labelThrust(career.design.Engine);
+  return ![-1, -0.5, 0, 0.5, 1].some((k) => {
+    const { a } = forces(validate(mass, label * (1 + k * spread)));
+    return contract.goals.every((g) => meets(g, { a, v: a * 10, h: a * 50 }));
+  });
+}
 /** Within tolerance of the measured altitude, or within 1 m when it is near zero. */
 export const isAccurate = (
   predicted: number,
@@ -270,16 +358,23 @@ export function settle(
     isAccurate(predicted, h, backgrounds[career.background].tolerance);
   // Mass and thrust fix the answer, so a stack flown before is no longer a prediction.
   const { mass, thrust } = flight.scenario;
-  const seen = career.log.some((r) => {
-    const old = assemble(r.design).scenario;
-    return old.mass === mass && old.thrust === thrust;
-  });
+  const seen = career.log.some(
+    (r) =>
+      r.contract === contract.id &&
+      r.thrust === thrust &&
+      assemble(r.design).scenario.mass === mass,
+  );
   const first =
     outcome === "success" && !career.completed.includes(contract.id);
-  const earned = accurate && !seen && !career.bonuses.includes(contract.id);
+  const earned =
+    outcome === "success" &&
+    accurate &&
+    !seen &&
+    !career.bonuses.includes(contract.id);
   const report: Report = {
     contract: contract.id,
     design: career.design,
+    thrust,
     outcome,
     predicted,
     t,
@@ -290,10 +385,14 @@ export function settle(
     xp: (first ? contract.xp : 0) + (earned ? bonus.xp : 0),
     rp: (first ? contract.rp : 0) + (earned ? bonus.rp : 0),
   };
-  // Keep the newest 30, plus one flight of every distinct stack so "seen" holds.
+  // Keep the newest 30, plus one flight of every distinct stack on each
+  // contract so "seen" holds.
   const log = [report, ...career.log].filter(
     (r, i, list) =>
-      i < 30 || list.findIndex((x) => same(x.design, r.design)) === i,
+      i < 30 ||
+      list.findIndex(
+        (x) => x.contract === r.contract && same(x.design, r.design),
+      ) === i,
   );
   return {
     report,

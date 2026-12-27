@@ -1,8 +1,8 @@
 # ASCENT visual identity: The Working Chart
 
-**Status:** proposal. Nothing in the game uses it yet. The screens in `screens/` are mockups.
+**Status:** approved and used throughout the game since 27 December 2026. The screens in `screens/` are the original mockups. Sound and vibration are not built.
 
-ASCENT is a career RPG about building and launching rockets for a fictional civilian flight agency. It looks like the agency's working paper in daylight, and one magenta mark always means *you*.
+ASCENT is a career RPG about building and launching rockets for a fictional civilian flight agency. It looks like the agency's working paper in daylight, and one magenta mark always means _you_.
 
 ## Three rules that settle arguments
 
@@ -33,24 +33,24 @@ Five blocks split black and white, one of them magenta. It is the logo, the rank
 
 Same parts, three arrangements. Test height first.
 
-| Space | Arrangement |
-| --- | --- |
-| Under 480px high | Landscape phone: controls at the thumbs |
+| Space            | Arrangement                                                               |
+| ---------------- | ------------------------------------------------------------------------- |
+| Under 480px high | Landscape phone: controls at the thumbs                                   |
 | Under 600px wide | Portrait phone: tabs below, parts in a tray, controls in the bottom third |
-| 840px and wider | Desktop: left rail, two or three columns |
+| 840px and wider  | Desktop: left rail, two or three columns                                  |
 
 Between 600 and 840px, use the portrait arrangement with wider gutters. Every drag also works by tapping. Hover only adds detail. No screen asks the player to rotate.
 
 ## Motion, sound and touch
 
-| Moment | Motion | Sound | Vibration (Android only) |
-| --- | --- | --- | --- |
-| Tap | 90ms press | None | None |
-| Panel or tray | 150 to 240ms slide | None | None |
-| Call locked in | 240ms, line snaps to the band | Pencil on board | 20ms |
-| Contract met | 400ms, result line meets the call | Two rising notes | 30ms |
-| Promotion | 900ms, band steps up a block, skippable | Four-note motif | Short pattern |
-| Failed flight | 240ms, no flash, no shake | One low note | One pulse |
+| Moment         | Motion                                  | Sound            | Vibration (Android only) |
+| -------------- | --------------------------------------- | ---------------- | ------------------------ |
+| Tap            | 90ms press                              | None             | None                     |
+| Panel or tray  | 150 to 240ms slide                      | None             | None                     |
+| Call locked in | 240ms, line snaps to the band           | Pencil on board  | 20ms                     |
+| Contract met   | 400ms, result line meets the call       | Two rising notes | 30ms                     |
+| Promotion      | 900ms, band steps up a block, skippable | Four-note motif  | Short pattern            |
+| Failed flight  | 240ms, no flash, no shake               | One low note     | One pulse                |
 
 With reduced motion on, show the end state at once. Sound and vibration never carry information alone.
 

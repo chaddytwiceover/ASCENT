@@ -1,12 +1,12 @@
 # Real roles and how ASCENT uses them
 
-**Status:** proposal, 26 December 2026. Nothing here is built unless marked *in game*.
+**Status:** approved by the project owner on 27 December 2026. Step A is built. The other steps are not built unless marked *in game*.
 
 **Evidence:** facts carry a link. They come from search excerpts, because this environment could not open the NASA and BLS pages. Check the linked page before quoting a fact in the game. Everything under "In the game" is a design idea, not a claim about the real job.
 
 ## Main finding
 
-The current ladder runs Engineering Intern → Junior Scientist → Aerospace Engineer → Senior Research Scientist → Mission Director. Real careers don't alternate like that. Engineering, science and flight operations are separate paths with different daily work. A recruitment site describes [separate scientist and engineer sequences](https://zerogtalent.com/blog/nasa-careers-2026), though I found no official NASA description of a dual ladder.
+Before step A, the ladder ran Engineering Intern → Junior Scientist → Aerospace Engineer → Senior Research Scientist → Mission Director. Real careers don't alternate like that. Engineering, science and flight operations are separate paths with different daily work. A recruitment site describes [separate scientist and engineer sequences](https://zerogtalent.com/blog/nasa-careers-2026), though I found no official NASA description of a dual ladder.
 
 **Recommendation:** share the first two ranks, choose a path at the third, and meet again at Mission Director.
 
@@ -103,7 +103,7 @@ Mission control [takes over from the launch team](https://www.nasa.gov/missions/
 
 | Step | Adds | Roles it makes real | Needs |
 |---|---|---|---|
-| A | Engine variation, test firings, shutdown limits, mentor | Intern, Test Engineer | Seeded noise. Current flight physics is enough |
+| A (built) | Engine variation, test firings, shutdown limits, mentor | Intern, Test Engineer | Seeded noise. Current flight physics is enough |
 | B | Fuel burn, engine cutoff, drag, descent, live calls | Flight Controller | New flight physics with analytic checks |
 | C | Path choice, load limits, instruments, design comparison | Aerospace Engineer, Research Scientist | Step B and a save migration |
 | D | Reviews, proposals, go/no-go poll, weather | Chief Engineer, PI, Flight Director | Step C |

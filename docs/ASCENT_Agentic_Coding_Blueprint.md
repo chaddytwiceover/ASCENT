@@ -253,7 +253,7 @@ There are no grades or scores for reasoning.
 
 ## 10. Career, progression and saves
 
-Career tiers: Engineering Intern → Junior Scientist → Aerospace Engineer → Senior Research Scientist → Mission Director.
+Career tiers: Engineering Intern → Test Engineer → Aerospace Engineer → Senior Research Scientist → Mission Director.
 
 - The player creates a character with a name and a background. Each background has one perk. Perks may change prices or tolerances, never the physics.
 - Contracts pay XP and research points (RP) once. XP raises rank. Rank unlocks parts for sale, and RP buys them.
@@ -268,7 +268,7 @@ Career tiers: Engineering Intern → Junior Scientist → Aerospace Engineer →
 
 ## 11. Art, UX and accessibility
 
-Original visual language: graphite/navy backgrounds, warm off-white text, cyan telemetry accents, amber warnings, restrained mission patches and realistic industrial materials. Avoid copying official NASA interface layouts, seals or game assets.
+Follow the visual identity in `docs/identity/README.md`: a daylight working chart on the ground, dark plates in flight, and magenta only for the player's own choices. Avoid copying official NASA interface layouts, seals or game assets.
 
 - Assembly: bright hangar, side catalog, central vehicle viewport, clear preflight panel.
 - Flight: wide viewport, minimal HUD, prominent critical states, compact telemetry strip and expandable plots.

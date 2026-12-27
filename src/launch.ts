@@ -1,11 +1,24 @@
 import * as T from "three";
 import type { Stack } from "./game/catalog";
-import { buildVehicle, cylinder, disposeTree, stackHeight } from "./vehicle";
+import {
+  buildVehicle,
+  cylinder,
+  disposeTree,
+  pixelRatio,
+  stackHeight,
+} from "./vehicle";
 
 export type Camera = "pad" | "chase" | "onboard";
+type Frame = {
+  height: number;
+  time: number;
+  lit: boolean;
+  mode: Camera;
+  call?: number;
+};
 const deck = 1.2;
 const rulerTop = 700;
-const horizon = 0xe9b79b;
+const horizon = 0xd5e9df;
 const padAngle = 0.32;
 
 function noise(i: number) {
@@ -26,7 +39,7 @@ function label(text: string) {
   pen.font = "bold 44px monospace";
   pen.textBaseline = "middle";
   pen.lineWidth = 8;
-  pen.strokeStyle = "#0b1626";
+  pen.strokeStyle = "#14222b";
   pen.strokeText(text, 8, 34);
   pen.fillStyle = "#ffffff";
   pen.fillText(text, 8, 34);
@@ -39,7 +52,7 @@ function label(text: string) {
 /** Marks true metres above the pad, so distance travelled can be read off. */
 function ruler() {
   const group = new T.Group();
-  const mast = box(0.18, rulerTop, 0.18, "#dbe7f2");
+  const mast = box(0.18, rulerTop, 0.18, "#f7faf8");
   mast.position.y = rulerTop / 2;
   group.add(mast);
   for (let h = 0; h <= rulerTop; h += 10) {
@@ -48,7 +61,7 @@ function ruler() {
       major ? 2.4 : 1.2,
       0.16,
       0.16,
-      major ? "#ffb05a" : "#dbe7f2",
+      major ? "#14222b" : "#f7faf8",
     );
     tick.position.set(major ? 1.2 : 0.6, h, 0);
     group.add(tick);
@@ -61,8 +74,8 @@ function ruler() {
 function sky() {
   const geometry = new T.SphereGeometry(9000, 32, 32);
   const low = new T.Color(horizon),
-    mid = new T.Color(0x587ca6),
-    high = new T.Color(0x0d1f3f);
+    mid = new T.Color(0x7fb8be),
+    high = new T.Color(0x3f8b98);
   const at = geometry.attributes.position;
   const colors: number[] = [];
   for (let i = 0; i < at.count; i++) {
@@ -88,26 +101,26 @@ function site() {
   const group = new T.Group();
   const ground = new T.Mesh(
     new T.CircleGeometry(8800, 64),
-    new T.MeshStandardMaterial({ color: "#46505a", roughness: 1 }),
+    new T.MeshStandardMaterial({ color: "#639f8e", roughness: 1 }),
   );
   ground.rotation.x = -Math.PI / 2;
-  const apron = cylinder(24, 24, 0.3, 0.15, "#6d7882");
-  const pad = cylinder(4.5, 5.4, deck, deck / 2, "#38444f");
-  const ring = cylinder(4.3, 4.3, 0.04, deck, "#e8a14c");
-  const plate = cylinder(3.9, 3.9, 0.06, deck, "#2a343e");
-  const road = box(9, 0.2, 700, "#59646e");
+  const apron = cylinder(24, 24, 0.3, 0.15, "#c3d0cb");
+  const pad = cylinder(4.5, 5.4, deck, deck / 2, "#4a5a63");
+  const ring = cylinder(4.3, 4.3, 0.04, deck, "#f7faf8");
+  const plate = cylinder(3.9, 3.9, 0.06, deck, "#14222b");
+  const road = box(9, 0.2, 700, "#93a8a4");
   road.position.set(0, 0.1, -370);
   group.add(ground, apron, pad, ring, plate, road);
 
   const tower = new T.Group();
   for (const x of [-1, 1])
     for (const z of [-1, 1]) {
-      const leg = box(0.25, 17, 0.25, "#b8493a");
+      const leg = box(0.25, 17, 0.25, "#a84a2a");
       leg.position.set(x, 8.5, z);
       tower.add(leg);
     }
   for (let y = 1; y <= 17; y += 2) {
-    const floor = box(2.4, 0.16, 2.4, "#8d3c33");
+    const floor = box(2.4, 0.16, 2.4, "#8a3b20");
     floor.position.y = y;
     tower.add(floor);
   }
@@ -117,7 +130,7 @@ function site() {
   const place = new T.Matrix4();
   const hills = new T.InstancedMesh(
     new T.ConeGeometry(1, 1, 7),
-    new T.MeshStandardMaterial({ color: "#4d5670", flatShading: true }),
+    new T.MeshStandardMaterial({ color: "#3a7a6b", flatShading: true }),
     70,
   );
   for (let i = 0; i < hills.count; i++) {
@@ -131,7 +144,7 @@ function site() {
   }
   const buildings = new T.InstancedMesh(
     new T.BoxGeometry(1, 1, 1),
-    new T.MeshStandardMaterial({ color: "#7b8792", roughness: 0.9 }),
+    new T.MeshStandardMaterial({ color: "#dde4e0", roughness: 0.9 }),
     90,
   );
   for (let i = 0; i < buildings.count; i++) {
@@ -154,13 +167,13 @@ export function createLaunch(canvas: HTMLCanvasElement) {
   const context = canvas.getContext("webgl2", { antialias: true });
   if (!context) throw Error("WebGL unavailable");
   const renderer = new T.WebGLRenderer({ canvas, context });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatio());
   const scene = new T.Scene();
   scene.fog = new T.Fog(horizon, 700, 8000);
   const camera = new T.PerspectiveCamera(45, 1, 0.3, 20000);
-  const sun = new T.DirectionalLight(0xffdfc0, 2.8);
+  const sun = new T.DirectionalLight(0xfff6e8, 2.6);
   sun.position.set(-5, 6, 7);
-  scene.add(sun, new T.HemisphereLight(0xbfd8ff, 0x6a6157, 1.7));
+  scene.add(sun, new T.HemisphereLight(0xe8f6f8, 0x7f9d92, 1.9));
   const dome = sky(),
     scale = ruler();
   scale.position.set(7, deck, -3);
@@ -189,9 +202,37 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     flame.add(cone);
   }
   scene.add(flame);
+  // Exhaust rolling off the deck, which shows the engine burning on the pad.
+  const steam = Array.from({ length: 26 }, (_, i) => {
+    const puff = new T.Mesh(
+      new T.IcosahedronGeometry(1, 2),
+      new T.MeshStandardMaterial({
+        color: i % 4 ? "#f7faf8" : "#ffd9a0",
+        transparent: true,
+        roughness: 1,
+      }),
+    );
+    scene.add(puff);
+    return puff;
+  });
 
+  // The player's called altitude, as a line across the sky behind the vehicle.
+  const callLine = new T.Group();
+  for (const [color, y, h] of [
+    [0xa0148c, 0, 1],
+    [0xffffff, 0.7, 0.4],
+  ]) {
+    const bar = new T.Mesh(
+      new T.PlaneGeometry(6000, h),
+      new T.MeshBasicMaterial({ color, side: T.DoubleSide, fog: false }),
+    );
+    bar.position.y = y;
+    callLine.add(bar);
+  }
+  callLine.visible = false;
+  scene.add(callLine);
   let size = 1;
-  let last = { height: 0, time: 0, lit: false, mode: "pad" as Camera };
+  let last: Frame = { height: 0, time: 0, lit: false, mode: "pad" };
   function draw(next = last) {
     last = next;
     const base = deck + next.height,
@@ -201,6 +242,20 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     flame.position.y = base + 0.05;
     // Flicker depends on simulation time, so a paused run is a frozen frame.
     flame.scale.y = 0.92 + 0.08 * Math.sin(next.time * 47);
+    const thick = Math.max(0, 1 - next.height / 60);
+    steam.forEach((puff, i) => {
+      puff.visible = next.lit && thick > 0 && next.time > 0;
+      const age = (next.time * 0.45 + i * 0.382) % 1;
+      const angle = i * 2.399;
+      const out = 1.6 + age * 7;
+      puff.position.set(
+        Math.cos(angle) * out,
+        deck + 0.2 + age * 1.3,
+        Math.sin(angle) * out,
+      );
+      puff.scale.setScalar((0.4 + age * 1.3) * Math.min(1, next.time * 2));
+      puff.material.opacity = 0.85 * thick * (1 - age);
+    });
     // The pad camera backs away and zooms as the vehicle climbs, which keeps
     // the vehicle side-on and the same size.
     const back = 28 + next.height;
@@ -225,6 +280,18 @@ export function createLaunch(canvas: HTMLCanvasElement) {
       camera.position.set(1.7, base + size * 0.72, 1.7);
       camera.lookAt(-0.3, base - 9, -1.6);
     }
+    callLine.visible = next.call !== undefined;
+    if (next.call !== undefined) {
+      // Kept behind the vehicle, facing the camera and about 5 pixels thick.
+      const away = new T.Vector3(camera.position.x, 0, camera.position.z)
+        .normalize()
+        .multiplyScalar(-3);
+      callLine.position.set(away.x, deck + next.call, away.z);
+      callLine.rotation.y = Math.atan2(-away.x, -away.z);
+      const distance = camera.position.distanceTo(callLine.position);
+      const tall = 2 * distance * Math.tan((camera.fov * Math.PI) / 360);
+      callLine.scale.y = (6 * tall) / Math.max(1, canvas.clientHeight);
+    }
     dome.position.copy(camera.position);
     // Lets browser tests compare the drawn vehicle with the telemetry.
     canvas.dataset.altitude = (vehicle.position.y - size / 2 - deck).toFixed(2);
@@ -233,6 +300,9 @@ export function createLaunch(canvas: HTMLCanvasElement) {
   const resize = new ResizeObserver(() => {
     if (!canvas.clientHeight) return;
     camera.aspect = canvas.clientWidth / canvas.clientHeight;
+    // The altitude scale covers the right edge, most of all on tall screens.
+    const { clientWidth: w, clientHeight: h } = canvas;
+    camera.setViewOffset(w, h, w * (w < h ? 0.16 : 0.05), 0, w, h);
     camera.updateProjectionMatrix();
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     draw();
@@ -240,10 +310,10 @@ export function createLaunch(canvas: HTMLCanvasElement) {
   resize.observe(canvas);
   return {
     draw,
-    setVehicle(parts: Stack) {
+    setVehicle(parts: Stack, rank: number) {
       disposeTree(vehicle);
       size = stackHeight(parts);
-      vehicle.add(buildVehicle(parts));
+      vehicle.add(buildVehicle(parts, rank));
       draw();
     },
     dispose() {

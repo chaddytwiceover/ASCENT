@@ -6,21 +6,24 @@ import { Scene } from "./Scene";
 
 type View = Camera | "schematic";
 const views: [View, string][] = [
-  ["pad", "Pad camera"],
-  ["chase", "Chase camera"],
-  ["onboard", "Onboard camera"],
-  ["schematic", "2D schematic"],
+  ["pad", "Pad"],
+  ["chase", "Chase"],
+  ["onboard", "Onboard"],
+  ["schematic", "2D"],
 ];
 export function FlightView({
   flight,
   status,
   parts,
-  assembled,
+  rank,
+  call,
 }: {
   flight: Flight | null;
   status: string;
   parts: Stack;
-  assembled: boolean;
+  rank: number;
+  /** Called altitude, drawn as a line across the scene. */
+  call?: number;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const launch = useRef<ReturnType<typeof createLaunch> | null>(null);
@@ -63,8 +66,8 @@ export function FlightView({
     };
   }, [wanted]);
   useEffect(() => {
-    if (ready) launch.current?.setVehicle(parts);
-  }, [ready, parts]);
+    if (ready) launch.current?.setVehicle(parts, rank);
+  }, [ready, parts, rank]);
   useEffect(() => {
     if (!ready || view === "schematic") return;
     const mode = view;
@@ -75,49 +78,50 @@ export function FlightView({
         time: flight?.snapshot.t ?? 0,
         lit,
         mode,
+        call,
       });
       if (flight?.status === "Running") id = requestAnimationFrame(frame);
     }
     frame();
     return () => cancelAnimationFrame(id);
-  }, [ready, view, flight, status, lit]);
+  }, [ready, view, flight, status, lit, call]);
 
   return (
     <>
       {!(wanted && ready) && (
-        <Scene height={flight?.snapshot.h ?? 0} lit={lit} />
+        <Scene
+          height={flight?.snapshot.h ?? 0}
+          lit={lit}
+          parts={parts}
+          rank={rank}
+          call={call}
+        />
       )}
       {wanted && (
         <canvas
           ref={canvas}
           hidden={!ready}
           role="img"
-          aria-label="3D launch view. Altitude is shown in the telemetry below."
+          aria-label="3D launch view. Altitude is shown in the readouts."
         />
       )}
-      <div className="cam">
-        <select
-          aria-label="Camera"
-          value={failed ? "schematic" : view}
-          onChange={(e) => choose(e.target.value as View)}
-        >
+      <div className="cam plate" data-theme="dark">
+        <div role="group" aria-label="Camera">
           {views.map(([id, name]) => (
-            <option key={id} value={id} disabled={failed && id !== "schematic"}>
+            <button
+              key={id}
+              type="button"
+              aria-pressed={(failed ? "schematic" : view) === id}
+              disabled={failed && id !== "schematic"}
+              onClick={() => choose(id)}
+            >
               {name}
-            </option>
+            </button>
           ))}
-        </select>
-        <span>
-          {failed
-            ? "3D unavailable"
-            : !wanted
-              ? "Generic drawing"
-              : !ready
-                ? "Loading 3D…"
-                : assembled
-                  ? "Assembled vehicle"
-                  : "Default vehicle"}
-        </span>
+        </div>
+        {(failed || (wanted && !ready)) && (
+          <span>{failed ? "3D unavailable" : "Loading 3D…"}</span>
+        )}
       </div>
     </>
   );
