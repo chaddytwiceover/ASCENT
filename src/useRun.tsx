@@ -1,5 +1,6 @@
 import { useEffect, useReducer, useState } from "react";
 import type { Scenario } from "./game/domain";
+import { flightHz, type ObservationPlan } from "./game/observation";
 import { Flight } from "./game/flight";
 import { setEngine, unlock } from "./sound";
 
@@ -9,7 +10,7 @@ export function useRun(restored?: () => Flight | null) {
   const [speed, rate] = useState(1);
   const [, refresh] = useReducer((n) => n + 1, 0);
   const running = flight?.status === "Running";
-  const loud = running && !!flight?.scenario.thrust;
+  const loud = running && !!flight?.currentThrust;
   useEffect(() => {
     // Phones stop drawing hidden pages, so time stops too.
     function hide() {
@@ -35,7 +36,7 @@ export function useRun(restored?: () => Flight | null) {
       last = now;
       if (now - published >= 99 || flight!.status !== "Running") {
         refresh();
-        if (flight!.status === "Running" && flight!.scenario.thrust)
+        if (flight!.status === "Running" && flight!.currentThrust)
           setEngine(true, flight!.snapshot.h);
         published = now;
       }
@@ -50,12 +51,16 @@ export function useRun(restored?: () => Flight | null) {
     speed,
     rate,
     /** Starts a new flight, or pauses and resumes the current one. */
-    toggle(scenario: Scenario) {
+    toggle(scenario: Scenario, observation?: ObservationPlan) {
       unlock();
-      const next = flight ?? new Flight(scenario);
+      const next = flight ?? new Flight(scenario, flightHz, observation);
       if (running) next.pause();
       else next.start();
       select(next);
+      refresh();
+    },
+    cutoff() {
+      flight?.cutoff();
       refresh();
     },
     pause() {

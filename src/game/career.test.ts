@@ -24,11 +24,24 @@ import {
   type Career,
 } from "./career";
 import { assemble, catalog, slots, type Design } from "./catalog";
+import {
+  defaultCutoff,
+  flightHz,
+  observationContract,
+  observationPass,
+  observationTrajectory,
+} from "./observation";
+import { validate } from "./domain";
 import { Flight, restoreFlight } from "./flight";
 import { bench, fire, labelThrust, unitThrust } from "./stand";
 
 function fly(career: Career, i: number, abort = false) {
-  const flight = new Flight(flightScenario(career, contracts[i]));
+  const c = contracts[i];
+  const flight = new Flight(
+    flightScenario(career, c),
+    flightHz,
+    c.id === observationContract ? { plannedCutoff: defaultCutoff } : undefined,
+  );
   flight.start();
   if (abort) {
     flight.advance(1);
@@ -190,10 +203,25 @@ it("leaves every goal reachable at the very edge of engine variation", () => {
           !assemble(d).issue &&
           Object.values(d).every((id) => !(id in store) || store[id] <= rank) &&
           c.carry.every((id) => Object.values(d).includes(id)) &&
-          c.goals.every((g) => {
-            const x = { a, v: a * 10, h: a * 50 }[g.key];
-            return x >= (g.min ?? 0) && x <= (g.max ?? Infinity);
-          })
+          (c.id === observationContract
+            ? (() => {
+                const { mass, thrust } = assemble(d).scenario;
+                const trajectory = observationTrajectory(
+                  validate(mass, thrust * (1 + k)),
+                  defaultCutoff,
+                );
+                return observationPass({
+                  ...trajectory.metrics(trajectory.endTime),
+                  kind: "observation",
+                  plannedCutoff: defaultCutoff,
+                  cutoffTick: defaultCutoff * flightHz,
+                  end: trajectory.end,
+                });
+              })()
+            : c.goals.every((g) => {
+                const x = { a, v: a * 10, h: a * 50 }[g.key];
+                return x >= (g.min ?? 0) && x <= (g.max ?? Infinity);
+              }))
         );
       });
       expect(ok, c.title + " at " + k).toBe(true);

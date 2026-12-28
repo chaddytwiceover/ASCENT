@@ -1,3 +1,10 @@
+import {
+  cutoffOptions,
+  flightHz,
+  observationContract,
+  observationTimeout,
+  type ObservationPlan,
+} from "./game/observation";
 import { assemble, catalog } from "./game/catalog";
 import { hash } from "./game/random";
 import { allowance, burns, limits, type Test } from "./game/stand";
@@ -43,6 +50,24 @@ export function parse(text: string): Career {
     check(Number.isFinite(thrust));
     check(known.includes(r.contract) && outcomes.includes(r.outcome));
     check([r.predicted, r.t, r.h, r.v, r.a, r.xp, r.rp].every(Number.isFinite));
+    if (r.observation !== undefined) {
+      const o = r.observation;
+      check(r.contract === observationContract && o.kind === "observation");
+      check(cutoffOptions.includes(o.plannedCutoff));
+      check(
+        o.cutoffTick === null ||
+          (Number.isInteger(o.cutoffTick) &&
+            o.cutoffTick > 0 &&
+            o.cutoffTick <= o.plannedCutoff * flightHz),
+      );
+      check(
+        [o.apogee, o.peakLoad, o.observed].every(
+          (v) => Number.isFinite(v) && v >= 0,
+        ),
+      );
+      check(o.observed <= r.t && r.t <= observationTimeout);
+      check(["landed", "grounded", "timeout", "aborted"].includes(o.end));
+    }
     return { ...r, thrust, accurate: r.accurate === true };
   });
   const seed = old ? hash(data.name) : data.seed;
@@ -119,6 +144,7 @@ export type Unfinished = {
   t: number;
   mass: number;
   thrust: number;
+  observation?: ObservationPlan & { tick: number };
 };
 export function saveFlight(flight: Unfinished | null) {
   try {
@@ -133,7 +159,26 @@ export function loadFlight(): Unfinished | null {
     const x = JSON.parse(localStorage.getItem(flightKey) ?? "null");
     check([x.call, x.t, x.mass, x.thrust].every(Number.isFinite));
     check(typeof x.contract === "string" && x.call >= 0);
-    check(x.t >= 0 && x.t < 10);
+    if (x.observation !== undefined) {
+      const o = x.observation;
+      check(
+        x.contract === observationContract &&
+          cutoffOptions.includes(o.plannedCutoff),
+      );
+      check(
+        Number.isInteger(o.tick) &&
+          o.tick >= 0 &&
+          o.tick < observationTimeout * flightHz,
+      );
+      check(Math.abs(o.tick / flightHz - x.t) < 1e-8);
+      check(
+        o.manualTick === undefined ||
+          (Number.isInteger(o.manualTick) &&
+            o.manualTick > 0 &&
+            o.manualTick <= o.tick + 1 &&
+            o.manualTick < o.plannedCutoff * flightHz),
+      );
+    } else check(x.t >= 0 && x.t < 10);
     return x;
   } catch {
     return null;

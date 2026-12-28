@@ -1,3 +1,9 @@
+import {
+  loadLimit,
+  observationContract,
+  observationFloor,
+  observationMinimum,
+} from "./game/observation";
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { ContractPicture, Portrait, RankBand } from "./art";
@@ -30,6 +36,18 @@ export function Outcome({ is }: { is: Report["outcome"] }) {
 export function Terms({ contract }: { contract: Contract }) {
   return (
     <ul className="goals">
+      {contract.id === observationContract && (
+        <>
+          <li>
+            <span>Time at or above {observationFloor} m</span>
+            <b>At least {observationMinimum} s</b>
+          </li>
+          <li>
+            <span>Peak imager load</span>
+            <b>At most {loadLimit} m/s²</b>
+          </li>
+        </>
+      )}
       {contract.goals.map(({ key, min, max }) => (
         <li key={key}>
           <span>
@@ -166,7 +184,7 @@ export function Hub({ career }: { career: Career }) {
                   <span>
                     Called <i>{num(r.predicted, 1)} m</i>
                   </span>
-                  <span>Flown {num(r.h, 1)} m</span>
+                  <span>Flown {num(r.observation?.apogee ?? r.h, 1)} m</span>
                 </li>
               ))}
             </ul>
@@ -261,8 +279,8 @@ export function Log({
                 <th>Contract</th>
                 <th>Result</th>
                 <th>Called</th>
-                <th>Flown</th>
-                <th>Top speed</th>
+                <th>Measured altitude</th>
+                <th>Final velocity</th>
                 <th>Engine gave</th>
               </tr>
             </thead>
@@ -274,7 +292,7 @@ export function Log({
                     <Outcome is={r.outcome} />
                   </td>
                   <td className="yours">{num(r.predicted, 1)} m</td>
-                  <td>{num(r.h, 1)} m</td>
+                  <td>{num(r.observation?.apogee ?? r.h, 1)} m</td>
                   <td>{num(r.v, 1)} m/s</td>
                   <td>{r.a > 0 ? num(r.thrust) + " N" : "Unknown"}</td>
                 </tr>

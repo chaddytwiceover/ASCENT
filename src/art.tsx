@@ -452,6 +452,7 @@ export function CallChart({
   t,
   goal,
   most,
+  trajectory,
 }: {
   call: number;
   a: number;
@@ -459,8 +460,16 @@ export function CallChart({
   goal?: number;
   /** The goal is a ceiling, not a floor. */
   most?: boolean;
+  trajectory?: {
+    altitude: (time: number) => number;
+    peakTime: number;
+    cutoff?: number;
+  };
 }) {
-  const h = (a * t * t) / 2;
+  const altitude = trajectory?.altitude ?? ((s: number) => (a * s * s) / 2);
+  const peakTime = Math.min(t, trajectory?.peakTime ?? t);
+  const h = altitude(peakTime);
+  const span = trajectory ? Math.max(10, Math.ceil(t / 10) * 10) : 10;
   const step = blockStep(Math.max(call, h, goal ?? 0));
   const W = 640,
     H = 440,
@@ -468,12 +477,12 @@ export function CallChart({
     R = 16,
     T = 16,
     B = 42;
-  const x = (s: number) => L + (s * (W - L - R)) / 10;
+  const x = (s: number) => L + (s * (W - L - R)) / span;
   const y = (m: number) =>
     H - B - (Math.min(m, step * 5) * (H - T - B)) / (step * 5);
   const line = Array.from({ length: 51 }, (_, i) => {
     const s = (t * i) / 50;
-    return `${x(s).toFixed(1)},${y((a * s * s) / 2).toFixed(1)}`;
+    return `${x(s).toFixed(1)},${y(altitude(s)).toFixed(1)}`;
   }).join(" ");
   // The flown label sits left of the end point, clear of the other two lines.
   const taken = [y(call), goal === undefined ? -99 : y(goal)];
@@ -485,13 +494,15 @@ export function CallChart({
   });
   const labelY = y(h) + (spot ?? 60);
   const labelM = Math.max(0, ((H - B - labelY) * step * 5) / (H - T - B));
-  const curveX = x(a ? Math.min(t, Math.sqrt((2 * labelM) / a)) : 5);
+  const curveX = trajectory
+    ? x(peakTime)
+    : x(a ? Math.min(t, Math.sqrt((2 * labelM) / a)) : 5);
   return (
     <svg
       className="call-chart"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Altitude over ten seconds. You called ${+call.toFixed(1)} metres and the rocket reached ${h.toFixed(1)} metres.`}
+      aria-label={`Altitude over ${span} seconds. You called ${+call.toFixed(1)} metres and the rocket reached ${h.toFixed(1)} metres.`}
     >
       {[0, 1, 2, 3, 4].map((i) => (
         <rect
@@ -509,12 +520,12 @@ export function CallChart({
           {i * step}
         </text>
       ))}
-      {[0, 5, 10].map((s) => (
+      {[0, span / 2, span].map((s) => (
         <text
           key={s}
           x={x(s)}
           y={H - 10}
-          textAnchor={s === 10 ? "end" : "middle"}
+          textAnchor={s === span ? "end" : "middle"}
         >
           {s} s
         </text>
@@ -547,8 +558,21 @@ export function CallChart({
       >
         Your call {+call.toFixed(1)} m
       </text>
+      {trajectory?.cutoff !== undefined && (
+        <line
+          x1={x(trajectory.cutoff)}
+          x2={x(trajectory.cutoff)}
+          y1={T}
+          y2={H - B}
+          stroke="var(--ink)"
+          opacity=".5"
+          strokeDasharray="4 4"
+        >
+          <title>Cutoff at {trajectory.cutoff.toFixed(2)} s</title>
+        </line>
+      )}
       <circle
-        cx={x(t)}
+        cx={x(peakTime)}
         cy={y(h)}
         r="8"
         fill="var(--ink)"
@@ -561,7 +585,7 @@ export function CallChart({
         y={a ? labelY : y(0) - 14}
         textAnchor="end"
       >
-        Flown {h.toFixed(1)} m
+        {trajectory ? "Apogee" : "Flown"} {h.toFixed(1)} m
       </text>
     </svg>
   );

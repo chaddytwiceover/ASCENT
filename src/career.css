@@ -734,3 +734,20 @@ blockquote {
     font-size: 16px;
   }
 }
+
+.observation-plan label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+@media (max-width: 480px) {
+  .plates .acts:has(button:nth-child(3)) {
+    gap: 4px;
+  }
+
+  .acts:has(button:nth-child(3)) button {
+    padding-inline: 5px;
+  }
+}

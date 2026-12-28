@@ -1,3 +1,12 @@
+import {
+  defaultCutoff,
+  loadLimit,
+  observationContract,
+  observationMinimum,
+  observationPass,
+  observationTrajectory,
+  type ObservationReport,
+} from "./observation";
 import { assemble, catalog, slots, type Design } from "./catalog";
 import { forces, validate, type Scenario } from "./domain";
 import type { Flight } from "./flight";
@@ -103,17 +112,14 @@ export const contracts: Contract[] = [
     rp: 20,
   },
   {
-    id: "gentle-hands",
+    id: observationContract,
     title: "Gentle Hands",
     from: "Dr. Ilan Okoro, Earth Observation",
     brief:
-      "The Iris imager has a cracked mount and no time for repairs. Keep acceleration at 3 m/s² or less, but still clear 90 metres. Yes, extra weight is allowed.",
+      "The Iris imager needs four seconds of clear view above 60 metres. Its mount is cracked, so limit the load while the engine is on. Plan the cutoff to leave enough time for the imager to work during the coast.",
     win: "Not one new crack. I may hug the engine.",
     loss: "That was no good for Iris. Gentle, but still high enough.",
-    goals: [
-      { key: "h", min: 90 },
-      { key: "a", max: 3 },
-    ],
+    goals: [],
     carry: ["p1"],
     xp: 80,
     rp: 25,
@@ -169,6 +175,7 @@ export function lookup(id: string) {
 }
 
 export type Report = {
+  observation?: ObservationReport;
   contract: string;
   design: Design;
   /** What the engine really delivered, in newtons. */
@@ -321,10 +328,23 @@ export function test(
   };
 }
 /** Mara asks once when no engine within its label's spread could do the job. */
-export function doubtful(career: Career, contract: Contract) {
+export function doubtful(
+  career: Career,
+  contract: Contract,
+  cutoff = defaultCutoff,
+) {
   if (standing(career).rank >= soloRank) return false;
   const { mass } = assemble(career.design).scenario;
   const label = labelThrust(career.design.Engine);
+  if (contract.id === observationContract) {
+    const strongestSafe = Math.min(label * (1 + spread), loadLimit * mass);
+    if (strongestSafe < label * (1 - spread)) return true;
+    const trajectory = observationTrajectory(
+      validate(mass, strongestSafe),
+      cutoff,
+    );
+    return trajectory.metrics(trajectory.endTime).observed < observationMinimum;
+  }
   return ![-1, -0.5, 0, 0.5, 1].some((k) => {
     const { a } = forces(validate(mass, label * (1 + k * spread)));
     return contract.goals.every((g) => meets(g, { a, v: a * 10, h: a * 50 }));
@@ -348,21 +368,26 @@ export function settle(
   const { t, h, v } = flight.snapshot;
   const { a } = forces(flight.scenario);
   const finished = flight.status === "Complete";
-  const outcome = !finished
-    ? "aborted"
-    : contract.goals.every((g) => meets(g, { h, v, a }))
-      ? "success"
-      : "missed";
+  const observation = flight.observation;
+  const matched =
+    contract.id === observationContract
+      ? !!observation && observationPass(observation)
+      : contract.goals.every((g) => meets(g, { h, v, a }));
+  const measured = observation?.apogee ?? h;
+  const outcome = !finished ? "aborted" : matched ? "success" : "missed";
   const accurate =
     finished &&
-    isAccurate(predicted, h, backgrounds[career.background].tolerance);
+    isAccurate(predicted, measured, backgrounds[career.background].tolerance);
   // Mass and thrust fix the answer, so a stack flown before is no longer a prediction.
   const { mass, thrust } = flight.scenario;
   const seen = career.log.some(
     (r) =>
       r.contract === contract.id &&
       r.thrust === thrust &&
-      assemble(r.design).scenario.mass === mass,
+      assemble(r.design).scenario.mass === mass &&
+      (observation
+        ? r.observation?.cutoffTick === observation.cutoffTick
+        : !r.observation),
   );
   const first =
     outcome === "success" && !career.completed.includes(contract.id);
@@ -372,6 +397,7 @@ export function settle(
     !seen &&
     !career.bonuses.includes(contract.id);
   const report: Report = {
+    ...(observation ? { observation } : {}),
     contract: contract.id,
     design: career.design,
     thrust,
@@ -391,7 +417,11 @@ export function settle(
     (r, i, list) =>
       i < 30 ||
       list.findIndex(
-        (x) => x.contract === r.contract && same(x.design, r.design),
+        (x) =>
+          x.contract === r.contract &&
+          same(x.design, r.design) &&
+          x.thrust === r.thrust &&
+          x.observation?.cutoffTick === r.observation?.cutoffTick,
       ) === i,
   );
   return {

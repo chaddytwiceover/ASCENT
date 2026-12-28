@@ -1,3 +1,11 @@
+import { validate } from "./game/domain";
+import {
+  flightHz,
+  loadLimit,
+  observationFloor,
+  observationMinimum,
+  observationTrajectory,
+} from "./game/observation";
 import { useEffect, useRef } from "react";
 import { CallChart, Portrait, RankBand } from "./art";
 import { num } from "./format";
@@ -53,7 +61,40 @@ export function Debrief({
   const { xp, rank } = standing(career);
   const promoted = xp - report.xp < ranks[rank].xp;
   const next = ranks[rank + 1];
-  const miss = Math.abs(report.predicted - report.h);
+  const observation = report.observation;
+  const measured = observation?.apogee ?? report.h;
+  const miss = Math.abs(report.predicted - measured);
+  const effective =
+    observation?.cutoffTick != null
+      ? observation.cutoffTick / flightHz
+      : undefined;
+  const mass = assemble(report.design).scenario.mass;
+  const path =
+    observation &&
+    observationTrajectory(
+      validate(mass, report.thrust),
+      effective ?? observation.plannedCutoff,
+    );
+  const previous =
+    observation &&
+    career.log.find(
+      (r) => r !== report && r.contract === report.contract && r.observation,
+    );
+  const prior = previous && previous.observation;
+  const checks = observation
+    ? [
+        {
+          label: `At or above ${observationFloor} m for at least ${observationMinimum} s`,
+          value: num(observation.observed, 2) + " s",
+          met: observation.observed >= observationMinimum,
+        },
+        {
+          label: `Peak imager load at most ${loadLimit} m/s²`,
+          value: num(observation.peakLoad, 2) + " m/s²",
+          met: observation.peakLoad <= loadLimit,
+        },
+      ]
+    : [];
   const won = report.outcome === "success";
   const flew = report.outcome !== "aborted";
   const tolerance = backgrounds[career.background].tolerance * 100;
@@ -77,15 +118,25 @@ export function Debrief({
             ) : (
               <b className="st wa">▲ No result</b>
             )}{" "}
-            Called {num(report.predicted, 1)} m, flew {num(report.h, 1)} m.
+            Called {num(report.predicted, 1)} m.{" "}
+            {observation ? "Apogee" : "Flown altitude"} {num(measured, 1)} m.
           </p>
           <div className="sheet">
             <CallChart
               call={report.predicted}
               a={report.a}
               t={report.t}
-              goal={goal?.min ?? goal?.max}
-              most={goal?.min === undefined}
+              goal={observation ? observationFloor : (goal?.min ?? goal?.max)}
+              most={!observation && goal?.min === undefined}
+              trajectory={
+                path
+                  ? {
+                      altitude: (t) => path.reading(t).h,
+                      peakTime: path.apexTime,
+                      cutoff: effective,
+                    }
+                  : undefined
+              }
             />
           </div>
         </section>
@@ -109,6 +160,15 @@ export function Debrief({
             <>
               <h2>Terms</h2>
               <ul className="terms">
+                {checks.map(({ label, value, met }) => (
+                  <li key={label}>
+                    <span>{label}</span>
+                    <b>{value}</b>
+                    <b className={met ? "st ok" : "st no"}>
+                      {met ? "✓ Met" : "✕ Missed"}
+                    </b>
+                  </li>
+                ))}
                 {contract.goals.map((g) => (
                   <li key={g.key}>
                     <span>{describe(g)}</span>
@@ -125,8 +185,8 @@ export function Debrief({
                 <li>
                   <span>Your call, within {tolerance}%</span>
                   <b>
-                    {report.h > 0
-                      ? `${num((miss / report.h) * 100, 1)}% off`
+                    {measured > 0
+                      ? `${num((miss / measured) * 100, 1)}% off`
                       : `${num(miss, 1)} m off`}
                   </b>
                   {report.accurate ? (
@@ -137,11 +197,77 @@ export function Debrief({
                 </li>
               </ul>
               <p>
-                {reason(report)} {engineNews(report)}
+                {observation
+                  ? observation.end === "timeout"
+                    ? "The flight reached the time limit before landing."
+                    : observation.end === "grounded"
+                      ? "The stack stayed on the pad. Thrust did not exceed weight."
+                      : !checks[1].met
+                        ? "The load peaked during the burn. Try more mass or less thrust."
+                        : !checks[0].met
+                          ? "The imager ran out of time above the floor. Try a later cutoff."
+                          : "Iris completed the observation without exceeding its load limit."
+                  : reason(report)}{" "}
+                {engineNews(report)}
               </p>
               <Portrait from={contract.from} size={48} />
               <blockquote>“{won ? contract.win : contract.loss}”</blockquote>
             </>
+          )}
+          {observation && (
+            <section aria-label="Attempt comparison">
+              <h2>Attempt comparison</h2>
+              <p>
+                Planned cutoff {num(observation.plannedCutoff, 2)} s.{" "}
+                {effective === undefined
+                  ? "Engine cutoff was never reached."
+                  : `Actual cutoff ${num(effective, 2)} s.`}
+              </p>
+              {previous && prior ? (
+                <dl className="observation-comparison">
+                  <div>
+                    <dt>Previous stack</dt>
+                    <dd>
+                      {num(assemble(previous.design).scenario.mass)} kg ·{" "}
+                      {lookup(previous.design.Engine).part.name}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Current stack</dt>
+                    <dd>
+                      {num(mass)} kg · {lookup(report.design.Engine).part.name}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Observation time (previous → current)</dt>
+                    <dd>
+                      {num(prior.observed, 2)} → {num(observation.observed, 2)}{" "}
+                      s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Peak load (previous → current)</dt>
+                    <dd>
+                      {num(prior.peakLoad, 2)} → {num(observation.peakLoad, 2)}{" "}
+                      m/s²
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Previous actual cutoff</dt>
+                    <dd>
+                      {prior.cutoffTick === null
+                        ? "Not reached"
+                        : num(prior.cutoffTick / flightHz, 2) + " s"}
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p>
+                  First observation attempt. The next debrief will compare its
+                  results with this run.
+                </p>
+              )}
+            </section>
           )}
           {report.xp > 0 && (
             <section className="badge earned">

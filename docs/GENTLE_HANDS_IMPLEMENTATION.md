@@ -1,0 +1,29 @@
+# Gentle Hands — implementation plan
+
+## Goal
+
+Make one ASCENT contract reward design, testing, flight decisions and iteration. The player must keep the Iris imager above the observation floor long enough to capture data while staying within its load limit. Completing the contract still advances the existing career and pays the existing rewards.
+
+Apply the new flight profile to Gentle Hands only. Use constant mass and a vertical ballistic coast. Fuel depletion, drag, structural damage, orbital mechanics and career branches belong to later milestones.
+
+## Mission rules and balance
+
+- Carry the Iris imager. Record at least **4.0 s at or above 60 m** and keep **peak imager load at or below 12.4 m/s²**. Load is the modeled proper acceleration, equal to thrust divided by mass during the burn and zero during ballistic coast. Do not include simulated ground contact or landing impact in that measure. Label this separately from signed vertical acceleration.
+- Choose a planned cutoff from **2–12 s** in **0.5 s** increments, defaulting to **10 s**. During powered flight the player can cut thrust early once, without restarting the engine. Automatic cutoff runs at the selected simulation time. Finish on return to the ground, or at cutoff if the stack never lifted off. A 60 s timeout counts as a miss with an explicit reason. Abort remains an abort even if the readings already meet both requirements.
+- Book the existing prediction bonus against **apogee** for this contract. Key repeat detection on contract, mass, actual thrust and effective cutoff tick. Preserve the one-time payout rule. Legacy attempts lack a comparable profile and retain their original bonus history.
+- Balance anchors at the full ±3% Pulse 300 range. Arc fairing, Iris imager, Aurora cell, Vector frame and Pulse 300 total 25,000 kg. At 9 s cutoff they give 4.97–8.26 s above 60 m and at most 12.36 m/s² load. Swapping to Summit fairing gives 25,800 kg. At 11 s cutoff it gives 6.54–10.50 s above 60 m and at most 11.98 m/s² load. Confirm both purchases are reachable for every background with required prior contracts and zero bonuses. The 25,000 kg stack at 4 s misses the observation window at both thrust extremes. These estimates are for balance validation and should stay out of the mission briefing.
+
+## Implementation
+
+1. **Flight model and persistence.** Extend the fixed-step engine with an optional observation profile. Use powered, coasting and landed states alongside the existing run status. Apply an early cutoff at the next physics tick. Keep a separate elapsed tick and effective cutoff tick, and expose current thrust for the scene and engine audio. Use constant-acceleration integration, split the trajectory at apogee for extrema and solve segment crossings of the 60 m line and ground so results do not depend on chart sampling. Clamp the terminal snapshot to ground. Record apogee, peak load, observed duration, planned and effective cutoff, and end reason. Store an optional discriminated observation payload on reports and in-progress runs. Reconstruct an interrupted run from the rounded elapsed tick, plan and effective cutoff. Accept legacy saves and preserve completed contracts, log entries, purchases and bonuses. Resume classic flights as before. Discard only an old in-progress Gentle Hands flight with a clear restart notice.
+2. **Contract rules and preflight.** Use a profile-aware contract evaluator in career settlement and the mentor check. Keep the same Iris requirement and entry point. Update the brief and preflight to show the observation floor, duration, load limit and expected results across the available thrust estimate, using the existing label and bench results. Treat a bench range as an estimate. Show uncertain margins without promising success. Base the mentor warning only on a provably impossible plan within the label range. The initial prediction input becomes called apogee.
+3. **Flight and debrief.** Put powered/coast state, cutoff time, observation timer and load in Mission Control. Make the early cutoff control reachable while flying on desktop and phone. Show actual versus required duration and peak load, called versus measured apogee, and planned versus actual cutoff in debrief. Compare against the most recent prior Gentle Hands observation report, including mass and engine, even after reloading. Use a clear first-attempt state when no comparable report exists. Keep Revise and retry as the route back to the design and plan.
+4. **Release scope.** Update the science model and progress notes. Gate the new profile by contract ID so sandbox and the other five contracts retain their existing dynamics. Keep the current career unlocks, rewards and save history. Verify the prototype before expanding it to other roles.
+
+## Verification
+
+- Check the trajectory against analytical powered and coast solutions, including apex and ground boundaries, exact threshold contact, no liftoff, timeout, abort after meeting both goals, and frame-rate and time-scale invariance.
+- Prove the two named strategies across both ±3% thrust extremes and the existing representative seeds. Prove an early cutoff misses on the same stack and an over-load case fails despite enough observation time. Update the existing full-career test to finish with every background and no bonuses.
+- Verify legacy career loads and classic interrupted flights. Resume the observation profile before and after cutoff and after T+10 s. Compare restored versus uninterrupted telemetry and awards. Check reloading and retrying cannot pay twice.
+- Run lint, strict type checking, unit tests, build and Chromium smoke tests. Exercise planned and manual cutoff, background/resume and prior-attempt comparison on desktop and mobile.
+- In human playtesting, check whether a player can explain what to change after a miss using the debrief, then make that revision and complete the contract without being shown a winning stack.

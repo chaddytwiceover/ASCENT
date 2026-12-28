@@ -41,7 +41,7 @@ export function FlightView({
   const wanted = view !== "schematic" && !failed;
   const lit =
     !!flight &&
-    flight.scenario.thrust > 0 &&
+    flight.currentThrust > 0 &&
     status !== "Aborted" &&
     status !== "Fault";
 
@@ -79,7 +79,7 @@ export function FlightView({
       launch.current?.draw({
         height: flight?.renderHeight ?? 0,
         time: flight?.snapshot.t ?? 0,
-        lit,
+        lit: !!flight?.currentThrust,
         mode,
         call,
       });

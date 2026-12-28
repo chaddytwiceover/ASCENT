@@ -23,3 +23,9 @@ Contract flights replace the label thrust T with a real thrust T(1 + u), where u
 A test firing gives one thrust reading per full second. Each reading has a random error with a standard deviation of 2.5% of the real thrust. The estimate is the mean of n readings, quoted as ± 2 × 2.5% / √n of that mean, about a 95% interval. While that is no tighter than the label's ±3%, the label is shown instead. A completed flight reveals the thrust exactly.
 
 Pump heat is a fictional index, where 100% is damage. It starts at 60% and climbs steadily. One firing in four also runs away after 3 to 15 seconds. The shutdown limit acts 0.5 s after a reading crosses it, so a loose limit can be too late. A damaged engine is replaced by a new unit with its own thrust, and the old readings are discarded. The numbers are chosen for play, not taken from a real engine.
+
+## Gentle Hands observation flight
+
+This contract uses the same constant-mass vertical model with a planned or commanded end to the powered phase. After cutoff, height follows the ballistic arc under constant gravity. The run ends on contact with the ground, with no model of landing impact. The flight clock advances at 120 Hz. The game measures apogee and time at or above 60 m using the analytical arc and threshold crossings, independently of the 10 Hz telemetry display.
+
+The imager's load is proper acceleration in this model. During the powered phase it is thrust divided by mass. During ballistic free fall it is zero even though signed vertical acceleration is −9.81 m/s². The observation window requires at least 4 seconds at or above 60 m and a maximum imager load of 12.4 m/s². Load from ground support, landing, vibration and drag is outside the model. Estimates before flight use the selected cutoff and the available thrust estimate.

@@ -79,3 +79,11 @@ A review of the phone build on 28 December 2026 found the launch controls off sc
 Browser tests cover each of these on an emulated iPhone 13 in Chromium. Not tested: real phones, Safari, how the sound comes across on phone speakers, battery use and frame rate. There is still no cloud save or save export.
 
 Next milestone is step B: fuel burn, engine cutoff, drag and descent.
+
+## Gentle Hands observation flight
+
+Gentle Hands now scores time above the observation floor and peak imager load. Preflight shows estimates for the selected cutoff using the fitted engine's available thrust estimate. The player can cut thrust early during flight, and the debrief compares the result with the preceding observation attempt. The report and interrupted-flight records store the observation profile alongside the existing career data. Earlier reports and earned rewards still load.
+
+The new dynamics use a constant-mass burn followed by a ballistic coast. Two stack and cutoff combinations pass across the full modeled Pulse 300 thrust range. Human playtesting remains open.
+
+Verification passed for lint, type checking, the production build and 48 unit and UI tests. All 19 existing Chromium cases passed. Two new cases passed on desktop and an emulated phone, covering cutoff, interrupted-flight recovery, retry and debrief comparison.
