@@ -24,7 +24,7 @@ import {
   type Career,
 } from "./career";
 import { assemble, catalog, slots, type Design } from "./catalog";
-import { Flight } from "./flight";
+import { Flight, restoreFlight } from "./flight";
 import { bench, fire, labelThrust, unitThrust } from "./stand";
 
 function fly(career: Career, i: number, abort = false) {
@@ -312,4 +312,18 @@ it("upgrades a save from before engine testing", () => {
   expect(next.completed).toEqual(["static-fire"]);
   // Reloading before the first save must not change the engines.
   expect(parse(text)).toEqual(next);
+});
+
+it("restores an interrupted flight exactly where it stopped", () => {
+  const { scenario } = assemble(recruit("Ada", "analyst", 5).design);
+  const whole = new Flight(scenario);
+  whole.start();
+  while (whole.status === "Running") {
+    whole.advance(0.7);
+    const back = restoreFlight(scenario, whole.snapshot.t);
+    if (whole.status !== "Running") break;
+    expect(back.status).toBe("Paused");
+    expect(back.snapshot).toEqual(whole.snapshot);
+    expect(back.history).toEqual(whole.history);
+  }
 });

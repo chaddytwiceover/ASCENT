@@ -8,6 +8,10 @@ Use Node 22 or 24. Run `npm ci`, then `npm run dev` and open the printed URL. No
 
 Create a character and pick a background with a perk. Accept a contract, fit parts in the hangar, call the altitude you expect at T+10 s, then launch. Your call shows as a magenta line in the sky, and the debrief opens with how close you came. Contracts pay XP and research points once. XP raises your rank, which unlocks parts, and points buy them. Parts that aren't fitted refund in full. A failed flight costs nothing. Progress saves in this browser.
 
+## On a phone
+
+The production build installs from the browser's menu and then runs offline. Leaving the app pauses the flight, and reopening it returns to the same moment. Going back mid-flight asks first, because leaving logs an abort. Launches have a three-second countdown you can skip or hold, plus engine sound, vibration where the browser supports it, and camera shake. The speaker button turns off sound and vibration. Reduced motion turns off the shake.
+
 ## Test stand
 
 No engine matches its label exactly. Each one is up to 3% stronger or weaker, fixed for that career and contract. From Test Engineer you get two test firings per contract. Pick a burn time and a shutdown limit: longer burns measure thrust better, but the pump heats up and may run away. Until Aerospace Engineer, Mara also questions a launch that can't meet its terms.
@@ -18,13 +22,13 @@ Open **Sandbox** for free flight with every part and no objectives. Choose Nomin
 
 ## Checks
 
-Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run smoke`. Playwright uses system Chromium at /usr/bin/chromium if present. It also checks /opt/pw-browsers/chromium. Otherwise install the browser with `npx playwright install chromium`. The smoke suite starts Vite on port 5174 and writes screenshots in /tmp. Production output goes to dist/.
+Run `npm run lint`, `npm run typecheck`, `npm test`, `npm run build` and `npm run smoke`. Playwright uses system Chromium at /usr/bin/chromium if present. It also checks /opt/pw-browsers/chromium. Otherwise install the browser with `npx playwright install chromium`. The smoke suite starts Vite on port 5174 and a production preview on port 4174 and writes screenshots in /tmp. Production output goes to dist/.
 
 The entry point is src/main.tsx. Career rules are in src/game/career.ts and saves in src/storage.ts. The screens use the independent src/game engine. See [science notes](docs/SCIENCE_MODEL.md) and [milestones](docs/PROGRESS.md).
 
 ## Asset credits
 
-Original SVG launch scene, portraits and ASCENT mark. The look follows [the visual identity](docs/identity/README.md). Lucide icons (ISC, including Feather icons under MIT), Special Gothic, Atkinson Hyperlegible Next and B612 Mono (SIL OFL 1.1) are bundled from npm. See installed packages for license texts.
+Original SVG launch scene, portraits and ASCENT mark. The look follows [the visual identity](docs/identity/README.md). Sounds are synthesised in the browser. Lucide icons (ISC, including Feather icons under MIT), Special Gothic, Atkinson Hyperlegible Next and B612 Mono (SIL OFL 1.1) are bundled from npm. See installed packages for license texts.
 
 ## Flight view
 

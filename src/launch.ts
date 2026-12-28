@@ -202,6 +202,7 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     flame.add(cone);
   }
   scene.add(flame);
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Exhaust rolling off the deck, which shows the engine burning on the pad.
   const steam = Array.from({ length: 26 }, (_, i) => {
     const puff = new T.Mesh(
@@ -279,6 +280,13 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     } else {
       camera.position.set(1.7, base + size * 0.72, 1.7);
       camera.lookAt(-0.3, base - 9, -1.6);
+    }
+    const shake = next.lit && !calm ? Math.max(0, 1 - next.height / 120) : 0;
+    if (shake) {
+      // Follows simulation time, so a paused run holds still.
+      const turn = ((camera.fov * Math.PI) / 180) * 0.005 * shake;
+      camera.rotateX(turn * Math.sin(next.time * 71));
+      camera.rotateY(turn * Math.sin(next.time * 53 + 1));
     }
     callLine.visible = next.call !== undefined;
     if (next.call !== undefined) {

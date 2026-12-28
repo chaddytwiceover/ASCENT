@@ -66,3 +66,16 @@ Unit tests finish the career with every background across five seeds, including 
 Open items: difficulty needs human playtesting. Physical phones and real GPU frame rate are untested. Leaving mid-flight still discards the flight.
 
 Next milestone is step B: fuel burn, engine cutoff, drag and descent.
+
+## Mobile pass
+
+A review of the phone build on 28 December 2026 found the launch controls off screen, flights lost to interruptions, no offline play and flat launches. All four are addressed.
+
+- The next step stays pinned on phones: Sign and accept, Go to the pad, and the altitude call with Launch.
+- A flight pauses when the page is hidden and is stored under `ascent.flight`. It resumes only for the same rocket. Going back mid-flight asks, and leaving logs an abort.
+- A web manifest and a small service worker make the build installable and playable offline. `vite.config.ts` writes the exact file list for each build. Pages load from the network first, so updates arrive on the next online visit.
+- Launches count down from three. Engine sound and cues are synthesised in `src/sound.ts`. Shake follows simulation time and respects reduced motion.
+
+Browser tests cover each of these on an emulated iPhone 13 in Chromium. Not tested: real phones, Safari, how the sound comes across on phone speakers, battery use and frame rate. There is still no cloud save or save export.
+
+Next milestone is step B: fuel burn, engine cutoff, drag and descent.

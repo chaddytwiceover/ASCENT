@@ -18,8 +18,12 @@ import {
   type Report,
 } from "./game/career";
 import { assemble } from "./game/catalog";
-import type { Flight } from "./game/flight";
+import { restoreFlight, type Flight } from "./game/flight";
 import { sources } from "./Hangar";
+import { holdPage } from "./route";
+import { SoundButton } from "./SoundButton";
+import { cue, unlock } from "./sound";
+import { loadFlight, saveFlight } from "./storage";
 import { Terms } from "./Hub";
 import { TestStand } from "./TestStand";
 import { Live, Speed, useRun } from "./useRun";
@@ -57,8 +61,23 @@ export function Mission({
   update: (career: Career) => void;
   finish: (flight: Flight, predicted: number) => Report;
 }) {
-  const { flight, status, speed, rate, toggle, abort, reset } = useRun();
-  const [call, predict] = useState("");
+  const [left] = useState(() => {
+    const found = loadFlight();
+    if (found?.contract !== contract.id) return null;
+    // Only the same rocket can pick up where it was.
+    const now = flightScenario(career, contract);
+    return found.mass === now.mass && found.thrust === now.thrust
+      ? found
+      : null;
+  });
+  const { flight, status, speed, rate, toggle, pause, abort, reset } = useRun(
+    () => left && restoreFlight(flightScenario(career, contract), left.t),
+  );
+  const [call, predict] = useState(left ? String(left.call) : "");
+  /** Seconds to liftoff, or null when no countdown is running. */
+  const [count, tick] = useState<number | null>(null);
+  const leaving = useRef<HTMLDialogElement>(null);
+  const letGo = useRef(() => {});
   const [report, file] = useState<Report | null>(null);
   const [testing, visit] = useState(false);
   const [asked, ask] = useState(false);
@@ -68,6 +87,7 @@ export function Mission({
   const parts = useMemo(() => assemble(career.design).parts, [career.design]);
   const { rank } = standing(career);
   const problems = blockers(career, contract);
+  const counting = count !== null;
   const called = call.trim() !== "" && Number(call) >= 0;
   const known = knownThrust(career, contract);
   const { mass } = assemble(career.design).scenario;
@@ -76,12 +96,59 @@ export function Mission({
   useEffect(() => {
     if (!ended || !flight || settled.current === flight) return;
     settled.current = flight;
-    file(finish(flight, Number(call)));
+    saveFlight(null);
+    const result = finish(flight, Number(call));
+    cue(result.outcome === "success" ? "met" : "missed");
+    file(result);
   }, [ended, flight, finish, call]);
+  const live = !!flight && !ended;
   useEffect(() => {
-    if (flight) main.current?.focus();
-  }, [flight]);
-  const launch = () => toggle(flightScenario(career, contract));
+    if (!live) return;
+    letGo.current = holdPage(() => {
+      pause();
+      if (!leaving.current?.open) leaving.current?.showModal();
+    });
+    return letGo.current;
+  });
+  useEffect(() => {
+    function hide() {
+      if (!document.hidden) return;
+      tick(null);
+      if (live)
+        saveFlight({
+          contract: contract.id,
+          call: Number(call),
+          t: flight.snapshot.t,
+          ...flight.scenario,
+        });
+    }
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [live, flight, contract, call]);
+  useEffect(() => {
+    if (flight || counting) main.current?.focus();
+  }, [flight, counting]);
+  const launch = () => {
+    if (!flight) cue("ignition");
+    tick(null);
+    toggle(flightScenario(career, contract));
+  };
+  useEffect(() => {
+    if (count === null) return;
+    const id = setTimeout(() => {
+      if (count > 1) {
+        cue("count");
+        tick(count - 1);
+      } else launch();
+    }, 1000);
+    return () => clearTimeout(id);
+    // Only the count drives the clock.
+  }, [count]);
+  function countdown() {
+    unlock();
+    cue("count");
+    tick(3);
+  }
 
   if (report)
     return (
@@ -101,7 +168,7 @@ export function Mission({
   const goal = contract.goals.find((g) => g.key === "h")?.min ?? 0;
   const line = called ? Number(call) : undefined;
   return (
-    <main className={"mission " + (flight ? "flying" : "briefing")}>
+    <main className={"mission " + (flight || counting ? "flying" : "briefing")}>
       <div className="window">
         <FlightView
           flight={flight}
@@ -109,14 +176,19 @@ export function Mission({
           parts={parts}
           rank={rank}
           call={line}
+          tools={<SoundButton />}
         />
       </div>
-      {flight ? (
+      {flight || counting ? (
         <div className="plates" data-theme="dark">
           <p className="plate name">
             <b>{contract.title}</b>
             <span role="status">
-              {running && flight.lag ? "Catching up" : status}
+              {counting
+                ? "Counting down"
+                : flight?.lag
+                  ? "Catching up"
+                  : status}
             </span>
           </p>
           <div className="plate scale">
@@ -125,7 +197,9 @@ export function Mission({
           <div className="plate readouts">
             <Readout
               name="Time"
-              value={"T+" + (snap?.t ?? 0).toFixed(1)}
+              value={
+                counting ? `T-${count}.0` : "T+" + (snap?.t ?? 0).toFixed(1)
+              }
               unit="s"
             />
             <Readout name="Altitude" value={h.toFixed(1)} unit="m" kind="big" />
@@ -141,14 +215,25 @@ export function Mission({
               kind="yours"
             />
           </div>
+          {counting && (
+            <p className="count" key={count} aria-live="assertive">
+              {count}
+            </p>
+          )}
           <div className="plate acts">
             <button ref={main} onClick={launch}>
-              {running ? "Pause" : "Resume"}
+              {counting ? "Launch now" : running ? "Pause" : "Resume"}
             </button>
-            <button className="danger" onClick={abort}>
-              Abort
-            </button>
-            <Speed value={speed} change={rate} />
+            {counting ? (
+              <button onClick={() => tick(null)}>Hold</button>
+            ) : (
+              <>
+                <button className="danger" onClick={abort}>
+                  Abort
+                </button>
+                <Speed value={speed} change={rate} />
+              </>
+            )}
           </div>
         </div>
       ) : (
@@ -199,13 +284,14 @@ export function Mission({
             ))
           ) : (
             <form
+              className="launch"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!called) return;
                 if (!asked && doubtful(career, contract)) {
                   ask(true);
                   mara.current?.showModal();
-                } else launch();
+                } else countdown();
               }}
             >
               <label>
@@ -244,10 +330,37 @@ export function Mission({
             className="go"
             onClick={() => {
               mara.current?.close();
-              launch();
+              countdown();
             }}
           >
             Launch anyway
+          </button>
+        </div>
+      </dialog>
+      <dialog ref={leaving} className="ask-once" aria-labelledby="leaveTitle">
+        <h1 id="leaveTitle">Leave this flight?</h1>
+        <p>
+          It's paused at T+{(snap?.t ?? 0).toFixed(1)} s. Leaving aborts it and
+          the abort goes in your log.
+        </p>
+        <div className="pair">
+          <button
+            className="danger"
+            onClick={() => {
+              abort();
+              settled.current = flight;
+              saveFlight(null);
+              if (flight) finish(flight, Number(call));
+              // The page asked for is waiting one step back.
+              letGo.current();
+              leaving.current?.close();
+              history.back();
+            }}
+          >
+            Abort and leave
+          </button>
+          <button className="go" onClick={() => leaving.current?.close()}>
+            Stay
           </button>
         </div>
       </dialog>

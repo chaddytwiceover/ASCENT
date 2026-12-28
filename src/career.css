@@ -490,8 +490,13 @@ blockquote {
   .plates {
     inset: calc(8px + var(--safe-t)) 8px calc(8px + var(--safe-b));
   }
+  /* Off screen, but still announced to screen readers. */
   .plates .name {
-    display: none;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .plates .readouts {
     top: 0;
@@ -581,8 +586,13 @@ blockquote {
     inset: 8px calc(8px + var(--safe-r)) calc(8px + var(--safe-b))
       calc(8px + var(--safe-l));
   }
+  /* Off screen, but still announced to screen readers. */
   .plates .name {
-    display: none;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   .plates .readouts {
     top: 0;
@@ -625,6 +635,101 @@ blockquote {
     gap: 0;
   }
   .sandbox .cam button {
+    padding: 8px 6px;
+    font-size: 16px;
+  }
+}
+.launch .go {
+  width: 100%;
+}
+.plates .count {
+  left: 50%;
+  top: 38%;
+  translate: -50% -50%;
+  color: #f7faf8;
+  font: 700 clamp(110px, 26vmin, 220px) / 1 var(--live);
+  text-shadow:
+    0 0 2px #0c1518,
+    0 4px 24px #0c1518;
+  pointer-events: none;
+  animation: count 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes count {
+  from {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+/* Phones: the next step stays under the thumb while the page scrolls. */
+@media (max-width: 839px), (max-height: 479px) {
+  .brief {
+    padding-bottom: 0;
+  }
+  .launch,
+  .hub .sheet .go,
+  .hangar .choices > .go {
+    position: sticky;
+    z-index: 1;
+  }
+  .brief .launch {
+    bottom: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 12px;
+    margin: 0 -20px;
+    padding: 10px 20px calc(12px + var(--safe-b));
+    background: var(--canvas);
+    border-top: 1px solid var(--line);
+  }
+  .launch label {
+    white-space: nowrap;
+  }
+  .cam > span {
+    position: absolute;
+    left: 0;
+    bottom: calc(100% + 6px);
+    padding: 6px 12px;
+    border-radius: 6px;
+    background: #0c1518;
+  }
+  .launch .go {
+    min-height: 60px;
+  }
+  .call input {
+    padding: 8px 10px;
+    font-size: 24px;
+  }
+}
+@media (max-width: 839px) and (min-height: 480px) {
+  .hub .sheet > div,
+  .hangar .choices {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .hub .sheet > div > div {
+    display: contents;
+  }
+  .hub .sheet .go,
+  .hangar .choices > .go {
+    bottom: calc(80px + var(--safe-b));
+  }
+}
+@media (max-height: 479px) and (min-width: 600px) {
+  .brief .launch {
+    margin: 0 calc(-16px - var(--safe-r)) 0 -16px;
+    padding: 8px calc(16px + var(--safe-r)) calc(8px + var(--safe-b)) 16px;
+  }
+  .hub .sheet .go,
+  .hangar .choices > .go {
+    bottom: 12px;
+  }
+}
+@media (max-width: 359px) {
+  .cam div {
+    gap: 0;
+  }
+  .cam button:not(.sound) {
     padding: 8px 6px;
     font-size: 16px;
   }

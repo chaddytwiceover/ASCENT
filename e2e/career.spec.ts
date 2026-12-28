@@ -5,6 +5,8 @@ async function fly(page: Page, call: string, warned = false) {
   if (warned) {
     await page.getByRole("button", { name: "Launch anyway" }).click();
   }
+  await expect(page.locator(".count")).toHaveText("3");
+  await page.getByRole("button", { name: "Launch now" }).click();
   await page.getByLabel("Simulation speed").selectOption("5");
   await expect(page.locator(".debrief")).toBeVisible({ timeout: 40000 });
 }

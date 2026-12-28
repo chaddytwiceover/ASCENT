@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Stack } from "./game/catalog";
 import type { Flight } from "./game/flight";
 import type { Camera, createLaunch } from "./launch";
@@ -17,6 +17,7 @@ export function FlightView({
   parts,
   rank,
   call,
+  tools,
 }: {
   flight: Flight | null;
   status: string;
@@ -24,6 +25,8 @@ export function FlightView({
   rank: number;
   /** Called altitude, drawn as a line across the scene. */
   call?: number;
+  /** Extra controls for the camera bar. */
+  tools?: ReactNode;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const launch = useRef<ReturnType<typeof createLaunch> | null>(null);
@@ -119,6 +122,7 @@ export function FlightView({
             </button>
           ))}
         </div>
+        {tools}
         {(failed || (wanted && !ready)) && (
           <span>{failed ? "3D unavailable" : "Loading 3D…"}</span>
         )}

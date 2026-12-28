@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Hangar } from "./Hangar";
 import { Contracts, Hub, Log } from "./Hub";
 import { Lab } from "./Lab";
@@ -7,15 +7,12 @@ import { Recruit } from "./Recruit";
 import { Shell } from "./Shell";
 import { contracts, isOpen, settle, type Career } from "./game/career";
 import type { Flight } from "./game/flight";
-import { load, save } from "./storage";
+import { useRoute } from "./route";
+import { load, loadFlight, save, saveFlight } from "./storage";
 import "./career.css";
 
-function watch(changed: () => void) {
-  addEventListener("hashchange", changed);
-  return () => removeEventListener("hashchange", changed);
-}
 export function App() {
-  const route = useSyncExternalStore(watch, () => location.hash.slice(1));
+  const route = useRoute();
   const [loaded] = useState(load);
   const [career, setCareer] = useState(loaded.career);
   const [notice, warn] = useState(loaded.notice);
@@ -23,7 +20,13 @@ export function App() {
   const update = useCallback((next: Career | null) => {
     setCareer(next);
     warn(save(next));
+    if (!next) saveFlight(null);
   }, []);
+  useEffect(() => {
+    // Reopening the app goes straight back to an interrupted flight.
+    const left = loadFlight();
+    if (left && loaded.career && !location.hash) location.hash = left.contract;
+  }, [loaded]);
   const contract =
     career && contracts.find((c) => c.id === route && isOpen(career, c.id));
   if (contract && last !== contract.id) remember(contract.id);

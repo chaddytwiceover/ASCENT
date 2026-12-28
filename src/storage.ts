@@ -110,3 +110,32 @@ export function save(career: Career | null) {
     return unsaved;
   }
 }
+
+const flightKey = "ascent.flight";
+/** A flight cut short by the phone closing the app. */
+export type Unfinished = {
+  contract: string;
+  call: number;
+  t: number;
+  mass: number;
+  thrust: number;
+};
+export function saveFlight(flight: Unfinished | null) {
+  try {
+    if (flight) localStorage.setItem(flightKey, JSON.stringify(flight));
+    else localStorage.removeItem(flightKey);
+  } catch {
+    // The flight just can't be resumed.
+  }
+}
+export function loadFlight(): Unfinished | null {
+  try {
+    const x = JSON.parse(localStorage.getItem(flightKey) ?? "null");
+    check([x.call, x.t, x.mass, x.thrust].every(Number.isFinite));
+    check(typeof x.contract === "string" && x.call >= 0);
+    check(x.t >= 0 && x.t < 10);
+    return x;
+  } catch {
+    return null;
+  }
+}

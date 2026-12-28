@@ -1,6 +1,6 @@
 # ASCENT visual identity: The Working Chart
 
-**Status:** approved and used throughout the game since 27 December 2026. The screens in `screens/` are the original mockups. Sound and vibration are not built.
+**Status:** approved and used throughout the game since 27 December 2026. The screens in `screens/` are the original mockups. Sound, vibration and camera shake were added on 28 December 2026.
 
 ASCENT is a career RPG about building and launching rockets for a fictional civilian flight agency. It looks like the agency's working paper in daylight, and one magenta mark always means _you_.
 

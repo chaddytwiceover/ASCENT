@@ -658,3 +658,20 @@ dialog p + p {
     padding: 0 4px;
   }
 }
+button,
+.button,
+nav {
+  -webkit-user-select: none;
+  user-select: none;
+}
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+.sound {
+  padding: 0;
+}
+/* A pull down must not refresh the page in the middle of a flight. */
+html:has(.mission) {
+  overscroll-behavior: none;
+}

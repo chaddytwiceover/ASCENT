@@ -1,13 +1,30 @@
 import { useEffect, useReducer, useState } from "react";
 import type { Scenario } from "./game/domain";
 import { Flight } from "./game/flight";
+import { setEngine, unlock } from "./sound";
 
 /** Drives one flight in real time and redraws the readouts ten times a second. */
-export function useRun() {
-  const [flight, select] = useState<Flight | null>(null);
+export function useRun(restored?: () => Flight | null) {
+  const [flight, select] = useState<Flight | null>(restored ?? null);
   const [speed, rate] = useState(1);
   const [, refresh] = useReducer((n) => n + 1, 0);
   const running = flight?.status === "Running";
+  const loud = running && !!flight?.scenario.thrust;
+  useEffect(() => {
+    // Phones stop drawing hidden pages, so time stops too.
+    function hide() {
+      if (!document.hidden) return;
+      flight?.pause();
+      refresh();
+    }
+    document.addEventListener("visibilitychange", hide);
+    return () => document.removeEventListener("visibilitychange", hide);
+  }, [flight]);
+  useEffect(() => {
+    if (!loud) return;
+    setEngine(true, flight?.snapshot.h);
+    return () => setEngine(false);
+  }, [loud, flight]);
   useEffect(() => {
     if (!running || !flight) return;
     let last = performance.now(),
@@ -18,6 +35,8 @@ export function useRun() {
       last = now;
       if (now - published >= 99 || flight!.status !== "Running") {
         refresh();
+        if (flight!.status === "Running" && flight!.scenario.thrust)
+          setEngine(true, flight!.snapshot.h);
         published = now;
       }
       if (flight!.status === "Running") id = requestAnimationFrame(frame);
@@ -32,10 +51,15 @@ export function useRun() {
     rate,
     /** Starts a new flight, or pauses and resumes the current one. */
     toggle(scenario: Scenario) {
+      unlock();
       const next = flight ?? new Flight(scenario);
       if (running) next.pause();
       else next.start();
       select(next);
+      refresh();
+    },
+    pause() {
+      flight?.pause();
       refresh();
     },
     abort() {

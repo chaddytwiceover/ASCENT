@@ -95,3 +95,12 @@ export class Flight {
     }
   }
 }
+/** Rebuilds an interrupted flight, paused at the moment it was left. */
+export function restoreFlight(scenario: Scenario, seconds: number) {
+  const flight = new Flight(scenario);
+  flight.start();
+  flight.advance(seconds);
+  while (flight.lag) flight.advance(0);
+  flight.pause();
+  return flight;
+}

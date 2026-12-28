@@ -12,6 +12,7 @@ import { Assembly } from "./Assembly";
 import { FlightView } from "./FlightView";
 import { initial, assemble } from "./game/catalog";
 import { forces, validate } from "./game/domain";
+import { SoundButton } from "./SoundButton";
 import { Live, Speed, useRun } from "./useRun";
 
 const presets = [
@@ -172,6 +173,7 @@ export function Lab() {
                 Abort
               </button>
               <Speed value={speed} change={rate} />
+              <SoundButton />
             </div>
           </section>
         </div>
