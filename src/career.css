@@ -625,6 +625,19 @@ blockquote {
     bottom: calc(8px + var(--safe-b));
   }
 }
+/* Sideways phones with browser bars showing: everything still fits, with no page scroll. */
+@media (max-height: 339px) and (min-width: 600px) {
+  .mission {
+    min-height: 300px;
+  }
+  .plates .readouts {
+    gap: 2px;
+    padding: 8px 16px;
+  }
+  .readout.big b {
+    font-size: 34px;
+  }
+}
 @media (max-width: 419px) {
   .sandbox .cam {
     left: 4px;
