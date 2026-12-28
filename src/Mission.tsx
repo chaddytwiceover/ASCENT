@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Flame, Play, Warehouse } from "lucide-react";
+import {
+  ArrowLeft,
+  CircleStop,
+  Flame,
+  FastForward,
+  Play,
+  Warehouse,
+} from "lucide-react";
 import { AltitudeBand, Portrait } from "./art";
 import { Debrief } from "./Debrief";
 import { FlightView } from "./FlightView";
@@ -8,6 +15,7 @@ import {
   blockers,
   doubtful,
   firingsLeft,
+  flightProfile,
   flightScenario,
   knownThrust,
   lookup,
@@ -17,6 +25,7 @@ import {
   type Contract,
   type Report,
 } from "./game/career";
+import { exhaust, propellant } from "./game/ascent";
 import { assemble } from "./game/catalog";
 import { restoreFlight, type Flight } from "./game/flight";
 import { sources } from "./Hangar";
@@ -59,7 +68,7 @@ export function Mission({
   career: Career;
   contract: Contract;
   update: (career: Career) => void;
-  finish: (flight: Flight, predicted: number) => Report;
+  finish: (flight: Flight, predicted: number, manual?: boolean) => Report;
 }) {
   const [left] = useState(() => {
     const found = loadFlight();
@@ -70,10 +79,31 @@ export function Mission({
       ? found
       : null;
   });
-  const { flight, status, speed, rate, toggle, pause, abort, reset } = useRun(
-    () => left && restoreFlight(flightScenario(career, contract), left.t),
+  const {
+    flight,
+    status,
+    speed,
+    rate,
+    toggle,
+    pause,
+    abort,
+    reset,
+    cut,
+    skip,
+  } = useRun(
+    () =>
+      left &&
+      restoreFlight(
+        flightScenario(career, contract),
+        left.t,
+        flightProfile(career, left.cutoff),
+      ),
   );
   const [call, predict] = useState(left ? String(left.call) : "");
+  /** Planned engine stop in seconds. Blank burns the tank dry. */
+  const [plan, setPlan] = useState("");
+  /** The engine was stopped by hand on this flight. */
+  const manual = useRef(left?.manual ?? false);
   /** Seconds to liftoff, or null when no countdown is running. */
   const [count, tick] = useState<number | null>(null);
   const leaving = useRef<HTMLDialogElement>(null);
@@ -89,6 +119,8 @@ export function Mission({
   const problems = blockers(career, contract);
   const counting = count !== null;
   const called = call.trim() !== "" && Number(call) >= 0;
+  const cutoff = plan.trim() === "" ? undefined : Number(plan);
+  const planned = cutoff === undefined || (cutoff > 0 && cutoff <= 600);
   const known = knownThrust(career, contract);
   const { mass } = assemble(career.design).scenario;
   const running = status === "Running";
@@ -97,7 +129,7 @@ export function Mission({
     if (!ended || !flight || settled.current === flight) return;
     settled.current = flight;
     saveFlight(null);
-    const result = finish(flight, Number(call));
+    const result = finish(flight, Number(call), manual.current);
     cue(result.outcome === "success" ? "met" : "missed");
     file(result);
   }, [ended, flight, finish, call]);
@@ -120,6 +152,8 @@ export function Mission({
           call: Number(call),
           t: flight.snapshot.t,
           ...flight.scenario,
+          ...(flight.cutoffAt === undefined ? {} : { cutoff: flight.cutoffAt }),
+          manual: manual.current,
         });
     }
     document.addEventListener("visibilitychange", hide);
@@ -129,9 +163,12 @@ export function Mission({
     if (flight || counting) main.current?.focus();
   }, [flight, counting]);
   const launch = () => {
-    if (!flight) cue("ignition");
+    if (!flight) {
+      cue("ignition");
+      manual.current = false;
+    }
     tick(null);
-    toggle(flightScenario(career, contract));
+    toggle(flightScenario(career, contract), flightProfile(career, cutoff));
   };
   useEffect(() => {
     if (count === null) return;
@@ -156,6 +193,8 @@ export function Mission({
         report={report}
         contract={contract}
         career={career}
+        path={settled.current?.history ?? []}
+        stop={settled.current?.engineStop}
         retry={() => {
           reset();
           file(null);
@@ -165,7 +204,15 @@ export function Mission({
     );
   const snap = flight?.snapshot;
   const h = snap?.h ?? 0;
-  const goal = contract.goals.find((g) => g.key === "h")?.min ?? 0;
+  // The band shows the ceiling when there is one, as that is the one to watch.
+  const heights = contract.goals.filter((g) => g.key === "h" && g.max !== 0);
+  const ceiling = heights.find((g) => g.max !== undefined);
+  const goal = (ceiling?.max ?? heights[0]?.min) || 0;
+  const tank = propellant[career.design.Tank];
+  const fullBurn = (tank * exhaust) / known.thrust;
+  const fuel = flight ? flight.propellant : 1;
+  const burning = !!flight?.burning && !!status && status !== "Ready";
+  const falling = !!flight && !burning && !!flight.chute && !ended;
   const line = called ? Number(call) : undefined;
   return (
     <main className={"mission " + (flight || counting ? "flying" : "briefing")}>
@@ -192,7 +239,12 @@ export function Mission({
             </span>
           </p>
           <div className="plate scale">
-            <AltitudeBand now={h} call={line ?? 0} goal={goal} />
+            <AltitudeBand
+              now={h}
+              call={line ?? 0}
+              goal={goal}
+              limit={!!ceiling}
+            />
           </div>
           <div className="plate readouts">
             <Readout
@@ -209,10 +261,23 @@ export function Mission({
               unit="m/s"
             />
             <Readout
-              name={h > (line ?? 0) ? "Past your call" : "To your call"}
-              value={Math.abs((line ?? 0) - h).toFixed(1)}
+              name={
+                burning
+                  ? "Peak if cut now"
+                  : flight?.chute
+                    ? "Peak"
+                    : "Coming peak"
+              }
+              value={(flight?.apogee ?? 0).toFixed(1)}
               unit="m"
               kind="yours"
+            />
+            <Readout
+              name="Propellant"
+              value={(fuel * 100).toFixed(0)}
+              unit={
+                burning || !flight || status === "Ready" ? "%" : "%, engine off"
+              }
             />
           </div>
           {counting && (
@@ -228,6 +293,23 @@ export function Mission({
               <button onClick={() => tick(null)}>Hold</button>
             ) : (
               <>
+                {falling ? (
+                  <button onClick={skip}>
+                    <FastForward />
+                    Skip to landing
+                  </button>
+                ) : (
+                  <button
+                    className="cut"
+                    disabled={!burning}
+                    onClick={() => {
+                      if (cut()) manual.current = true;
+                    }}
+                  >
+                    <CircleStop />
+                    Cut engine
+                  </button>
+                )}
                 <button className="danger" onClick={abort}>
                   Abort
                 </button>
@@ -253,6 +335,17 @@ export function Mission({
             </div>
             <div>
               <dt>
+                Propellant
+                <br />
+                <small>{lookup(career.design.Tank).part.name}</small>
+              </dt>
+              <dd>
+                {num(tank)} kg
+                <small> lasts about {num(fullBurn)} s</small>
+              </dd>
+            </div>
+            <div>
+              <dt>
                 Thrust, {sources[known.source]}
                 <br />
                 <small>{lookup(career.design.Engine).part.name}</small>
@@ -263,6 +356,27 @@ export function Mission({
               </dd>
             </div>
           </dl>
+          <label className="cutoff">
+            <span>
+              Engine cutoff
+              <small>Blank burns until the tank is empty</small>
+            </span>
+            <span className="call">
+              <input
+                form="launch"
+                aria-label="Engine cutoff"
+                type="number"
+                inputMode="decimal"
+                min="0.1"
+                max="600"
+                step="any"
+                placeholder="Full"
+                value={plan}
+                onChange={(e) => setPlan(e.target.value)}
+              />{" "}
+              s
+            </span>
+          </label>
           <div className="pair">
             <a className="button" href="#hangar">
               <Warehouse />
@@ -284,10 +398,11 @@ export function Mission({
             ))
           ) : (
             <form
+              id="launch"
               className="launch"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (!called) return;
+                if (!called || !planned) return;
                 if (!asked && doubtful(career, contract)) {
                   ask(true);
                   mara.current?.showModal();
@@ -295,7 +410,7 @@ export function Mission({
               }}
             >
               <label>
-                Call your altitude at T+10 s
+                Call your peak altitude
                 <span className="call">
                   <input
                     aria-label="Predicted altitude"
@@ -309,7 +424,7 @@ export function Mission({
                   m
                 </span>
               </label>
-              <button className="go" disabled={!called}>
+              <button className="go" disabled={!called || !planned}>
                 <Play />
                 Launch
               </button>
@@ -350,7 +465,7 @@ export function Mission({
               abort();
               settled.current = flight;
               saveFlight(null);
-              if (flight) finish(flight, Number(call));
+              if (flight) finish(flight, Number(call), manual.current);
               // The page asked for is waiting one step back.
               letGo.current();
               leaving.current?.close();

@@ -9,6 +9,7 @@ import {
   isOpen,
   lookup,
   ranks,
+  goalName,
   readings,
   standing,
   type Career,
@@ -30,15 +31,13 @@ export function Outcome({ is }: { is: Report["outcome"] }) {
 export function Terms({ contract }: { contract: Contract }) {
   return (
     <ul className="goals">
-      {contract.goals.map(({ key, min, max }) => (
-        <li key={key}>
-          <span>
-            {key === "h" && max === 0 ? "Full 10 s burn" : readings[key][0]}
-          </span>
+      {contract.goals.map((g, i) => (
+        <li key={i}>
+          <span>{g.key === "h" && g.max === 0 ? "Liftoff" : goalName(g)}</span>
           <b>
-            {key === "h" && max === 0
-              ? "Stay on the pad"
-              : `${min ?? max} ${readings[key][1]} or ${min === undefined ? "less" : "more"}`}
+            {g.key === "h" && g.max === 0
+              ? "Not allowed"
+              : `${(g.min ?? g.max)!.toLocaleString("en")} ${readings[g.key][1]} or ${g.min === undefined ? "less" : "more"}`}
           </b>
         </li>
       ))}
@@ -166,7 +165,7 @@ export function Hub({ career }: { career: Career }) {
                   <span>
                     Called <i>{num(r.predicted, 1)} m</i>
                   </span>
-                  <span>Flown {num(r.h, 1)} m</span>
+                  <span>Peak {num(r.h, 1)} m</span>
                 </li>
               ))}
             </ul>
@@ -261,8 +260,9 @@ export function Log({
                 <th>Contract</th>
                 <th>Result</th>
                 <th>Called</th>
-                <th>Flown</th>
+                <th>Peak</th>
                 <th>Top speed</th>
+                <th>Burn</th>
                 <th>Engine gave</th>
               </tr>
             </thead>
@@ -276,6 +276,14 @@ export function Log({
                   <td className="yours">{num(r.predicted, 1)} m</td>
                   <td>{num(r.h, 1)} m</td>
                   <td>{num(r.v, 1)} m/s</td>
+                  <td>
+                    {num(r.burn, 1)} s
+                    {r.manual
+                      ? ", by hand"
+                      : r.cutoff !== undefined
+                        ? ", planned"
+                        : ""}
+                  </td>
                   <td>{r.a > 0 ? num(r.thrust) + " N" : "Unknown"}</td>
                 </tr>
               ))}

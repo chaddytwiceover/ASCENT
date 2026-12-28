@@ -6,7 +6,7 @@ Use Node 22 or 24. Run `npm ci`, then `npm run dev` and open the printed URL. No
 
 ## Career
 
-Create a character and pick a background with a perk. Accept a contract, fit parts in the hangar, call the altitude you expect at T+10 s, then launch. Your call shows as a magenta line in the sky, and the debrief opens with how close you came. Contracts pay XP and research points once. XP raises your rank, which unlocks parts, and points buy them. Parts that aren't fitted refund in full. A failed flight costs nothing. Progress saves in this browser.
+Create a character and pick a background with a perk. Accept a contract, fit parts in the hangar, call the peak altitude you expect, optionally set an engine cutoff, then launch. The engine burns until the tank runs dry or you stop it. The rocket gets lighter as it burns, coasts to its peak against air drag, then comes down under a parachute. During the burn a readout shows where it would peak if you cut the engine now, and a **Cut engine** button stops it. A flight with a cut by hand can still meet the contract, but it earns no prediction bonus. Your call shows as a magenta line in the sky, and the debrief opens with how close you came. Contracts pay XP and research points once. XP raises your rank, which unlocks parts, and points buy them. Parts that aren't fitted refund in full. A failed flight costs nothing. Progress saves in this browser.
 
 ## On a phone
 

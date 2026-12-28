@@ -23,3 +23,18 @@ Contract flights replace the label thrust T with a real thrust T(1 + u), where u
 A test firing gives one thrust reading per full second. Each reading has a random error with a standard deviation of 2.5% of the real thrust. The estimate is the mean of n readings, quoted as ± 2 × 2.5% / √n of that mean, about a 95% interval. While that is no tighter than the label's ±3%, the label is shown instead. A completed flight reveals the thrust exactly.
 
 Pump heat is a fictional index, where 100% is damage. It starts at 60% and climbs steadily. One firing in four also runs away after 3 to 15 seconds. The shutdown limit acts 0.5 s after a reading crosses it, so a loose limit can be too late. A damaged engine is replaced by a new unit with its own thrust, and the old readings are discarded. The numbers are chosen for play, not taken from a real engine.
+
+## Career flights
+
+Since 28 December 2026, career flights run from ignition to touchdown. The sandbox still uses the ten-second model above.
+
+- **Mass loss.** Every engine has an exhaust speed of 2,000 m/s, so propellant flows at thrust ÷ 2,000 kg/s. Tanks hold 4,000 kg (Glacier), 6,000 kg (Aurora) or 2,800 kg (Frost) of their listed mass as propellant. The engine stops when the tank is empty, at a planned cutoff, or when the player cuts it.
+- **Drag.** Drag is ½ρC_dAv², opposing motion, with ρ = 1.225 kg/m³ held constant (every flight stays below about 6 km), A = 2.16 m² for the 1.66 m body, and C_d of 0.7 for the Arc fairing and 0.3 for the Summit fairing.
+- **Pad.** The pad holds the rocket until thrust beats weight, which can happen partway through a burn as the rocket gets lighter.
+- **Descent.** A recovery chute with C_dA = 1,120 m² opens at the peak. The flight ends at touchdown.
+- **Integration.** Fourth-order Runge–Kutta at 120 Hz on height, speed and mass. A step is split at the exact moment the engine stops.
+- **Predicted peak.** h + (m ÷ 2k) ln(1 + kv² ÷ mg), where k = ½ρC_dA. This is exact for a vertical coast with quadratic drag and constant air density.
+
+`src/game/ascent.test.ts` checks the integrator against the rocket equation with gravity loss, the drag coast formula above, parachute terminal speed √(mg ÷ k), and the liftoff time of a rocket that starts too heavy to lift.
+
+This is still a vertical, sea-level model. It ignores wind, changing air density and gravity, thrust varying with altitude, and the chute's opening shock.

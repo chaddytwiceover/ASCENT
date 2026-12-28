@@ -4,7 +4,12 @@ import {
   blockers,
   doubtful,
   firingsLeft,
+  flightProfile,
   flightScenario,
+  aboveAt,
+  meets,
+  results,
+  simulate,
   knownThrust,
   test as testFire,
   buy,
@@ -22,19 +27,28 @@ import {
   backgrounds,
   type Background,
   type Career,
+  type Contract,
 } from "./career";
+import { profileOf } from "./ascent";
+import { validate } from "./domain";
 import { assemble, catalog, slots, type Design } from "./catalog";
 import { Flight, restoreFlight } from "./flight";
 import { bench, fire, labelThrust, unitThrust } from "./stand";
 
-function fly(career: Career, i: number, abort = false) {
-  const flight = new Flight(flightScenario(career, contracts[i]));
+/** Static Fire needs a cutoff before the stack gets light enough to lift. */
+const plan = (i: number) => (i === 0 ? 25 : undefined);
+function fly(career: Career, i: number, abort = false, cutoff = plan(i)) {
+  const flight = new Flight(
+    flightScenario(career, contracts[i]),
+    120,
+    flightProfile(career, cutoff),
+  );
   flight.start();
   if (abort) {
     flight.advance(1);
     flight.abort();
   }
-  while (flight.status === "Running") flight.advance(1);
+  flight.finish();
   return flight;
 }
 const designs = slots.reduce<Design[]>(
@@ -42,8 +56,33 @@ const designs = slots.reduce<Design[]>(
     list.flatMap((d) => catalog[slot].map((p) => ({ ...d, [slot]: p.id }))),
   [{} as Design],
 );
-const attempt = (career: Career, i: number, predicted = -999) =>
-  settle(career, contracts[i], fly(career, i), predicted);
+const attempt = (
+  career: Career,
+  i: number,
+  predicted = -999,
+  cutoff = plan(i),
+) => settle(career, contracts[i], fly(career, i, false, cutoff), predicted);
+/** Cutoffs worth trying: none, then whole seconds while the tank lasts. */
+const cutoffs = (career: Career, contract: Contract) =>
+  contract.goals.some((g) => g.max !== undefined)
+    ? Array.from({ length: 80 }, (_, i) => i + 1)
+    : [undefined];
+/** First design and cutoff that win, found with a quick check and confirmed. */
+function solve(career: Career, i: number) {
+  const contract = contracts[i];
+  for (const d of designs) {
+    const c = equip(career, d);
+    if (!c || blockers(c, contract).length) continue;
+    const scenario = flightScenario(c, contract);
+    for (const cutoff of cutoffs(c, contract)) {
+      const quick = simulate(scenario, flightProfile(c, cutoff), 20);
+      const r = results(quick, aboveAt(contract));
+      if (!contract.goals.every((g) => meets(g, r))) continue;
+      const done = attempt(c, i, -999, cutoff);
+      if (done.report.outcome === "success") return done;
+    }
+  }
+}
 
 /** Buys what a design needs, returning unused parts first when short of points. */
 function equip(career: Career, design: Design): Career | null {
@@ -64,13 +103,14 @@ function extreme(sign: 1 | -1) {
       ...[
         [2, "e1"],
         [3, "e1"],
-        [4, "e3"],
-        [5, "e3"],
+        [4, "e1"],
+        [6, "e3"],
+        [7, "e3"],
       ].map(([i, e]) => sign * deviation(seed, i as number, e as string)),
     );
     if (worst > score) [best, score] = [seed, worst];
   }
-  expect(score).toBeGreaterThan(0.022);
+  expect(score).toBeGreaterThan(0.02);
   return best;
 }
 const careers = [7, 1234, 99999, extreme(1), extreme(-1)].flatMap((seed) =>
@@ -82,18 +122,11 @@ it.each(careers)(
     let career = recruit("Ada", background, seed);
     contracts.forEach((contract, i) => {
       expect(isOpen(career, contract.id)).toBe(true);
-      const solution = designs
-        .map((d) => equip(career, d))
-        .find(
-          (c) =>
-            c &&
-            !blockers(c, contract).length &&
-            attempt(c, i).report.outcome === "success",
-        );
+      const solution = solve(career, i);
       expect(solution, contract.title).toBeTruthy();
-      career = attempt(solution!, i).career;
+      career = solution!.career;
       expect(standing(career).rp).toBeGreaterThanOrEqual(0);
-      expect(parse(JSON.stringify({ version: 2, ...career }))).toEqual(career);
+      expect(parse(JSON.stringify({ version: 3, ...career }))).toEqual(career);
     });
     expect(ranks[standing(career).rank].name).toBe("Mission Director");
   },
@@ -102,16 +135,53 @@ it("starts with a stack that suits the first contract but not the second", () =>
   const start = recruit("", "analyst");
   expect(start.name).toBe("Rookie");
   expect(attempt(start, 0).report.outcome).toBe("success");
+  // Without a cutoff it gets light enough to lift, and leaves the pad.
+  const long = settle(
+    start,
+    contracts[0],
+    simulate(flightScenario(start, contracts[0]), flightProfile(start)),
+    0,
+  );
+  expect(long.report.outcome).toBe("missed");
+  expect(long.report.h).toBeGreaterThan(0);
   const { career, report } = attempt(attempt(start, 0).career, 1);
-  expect(report).toMatchObject({ outcome: "missed", h: 0, xp: 0, rp: 0 });
+  expect(report).toMatchObject({ outcome: "missed", xp: 0, rp: 0 });
+  expect(report.h).toBeLessThan(200);
   expect(career.completed).toEqual(["static-fire"]);
+});
+it("stops the engine on time, on empty and by hand", () => {
+  const start = recruit("Ada", "analyst", 5);
+  const planned = fly(start, 0);
+  expect(planned.engineStop?.t).toBeCloseTo(25, 6);
+  expect(attempt(start, 0).report).toMatchObject({ burn: 25, cutoff: 25 });
+  const empty = simulate(
+    flightScenario(start, contracts[1]),
+    flightProfile(start),
+  );
+  // 4,000 kg of propellant at 150 kN / 2,000 m/s.
+  const flow = flightScenario(start, contracts[1]).thrust / 2000;
+  expect(empty.engineStop?.t).toBeCloseTo(4000 / flow, 6);
+  const hand = new Flight(
+    flightScenario(start, contracts[0]),
+    120,
+    flightProfile(start),
+  );
+  hand.start();
+  hand.advance(12);
+  while (hand.lag) hand.advance(0);
+  expect(hand.cut()).toBe(true);
+  hand.finish();
+  expect(hand.engineStop?.t).toBeCloseTo(12, 6);
+  const { report } = settle(start, contracts[0], hand, 0, true);
+  // On target, but a hand on the cutoff earns no prediction bonus.
+  expect(report).toMatchObject({ manual: true, accurate: false });
 });
 it("pays each contract once and never pays for an abort", () => {
   const start = recruit("Ada", "analyst");
   const aborted = settle(start, contracts[0], fly(start, 0, true), 0);
   expect(aborted.report).toMatchObject({ outcome: "aborted", xp: 0 });
   const once = attempt(start, 0);
-  expect(once.report).toMatchObject({ xp: 40, rp: 10 });
+  expect(once.report).toMatchObject({ xp: 40, rp: 10, h: 0 });
   const twice = attempt(once.career, 0);
   expect(twice.report).toMatchObject({ outcome: "success", xp: 0, rp: 0 });
   expect(standing(twice.career)).toEqual(standing(once.career));
@@ -125,6 +195,8 @@ it("pays the prediction bonus only before a stack has flown", () => {
     accurate: true,
     xp: 0,
   });
+  // A different cutoff is a different plan, so it can still earn the bonus.
+  expect(attempt(wrong.career, 0, 0, 22).report).toMatchObject({ xp: 10 });
   // An abort still shows how the stack behaves.
   const peek = settle(start, contracts[0], fly(start, 0, true), 0);
   expect(attempt(peek.career, 0, 0).report.xp).toBe(40);
@@ -152,22 +224,22 @@ it("gates parts by rank and points, and refunds what was paid", () => {
 });
 it("explains why a design cannot launch", () => {
   const career = recruit("Ada", "analyst");
-  expect(blockers(career, contracts[2])).toEqual([
+  expect(blockers(career, contracts[3])).toEqual([
     "This contract requires the Survey array.",
   ]);
   const wild = { ...career, design: { ...career.design, Engine: "e3" } };
   expect(blockers(wild, contracts[0])).toHaveLength(2);
 });
 it("rejects damaged or impossible saves", () => {
-  const good = { version: 2, ...recruit("Ada", "analyst", 5) };
+  const good = { version: 3, ...recruit("Ada", "analyst", 5) };
   expect(parse(JSON.stringify(good)).name).toBe("Ada");
   for (const bad of [
-    { version: 3 },
+    { version: 4 },
     { seed: "x" },
     { tests: [{ contract: "sprint", engine: "e1", burn: 7, limit: 90 }] },
     { background: "toString" },
     { design: { ...good.design, Tank: "x" } },
-    { completed: ["first-flight"] },
+    { completed: ["first-flight", "first-flight"] },
     { bought: ["e3"] },
     { bought: ["zz"] },
     { log: [{}] },
@@ -177,27 +249,31 @@ it("rejects damaged or impossible saves", () => {
 });
 
 it("leaves every goal reachable at the very edge of engine variation", () => {
-  const reach = (design: Design, k: number) => {
-    const { mass, thrust } = assemble(design).scenario;
-    return (thrust * (1 + k)) / mass - 9.81;
-  };
-  for (const k of [-0.03, 0, 0.03])
-    contracts.forEach((c, i) => {
-      const rank = [0, 0, 1, 1, 2, 3][i];
+  // Rank when each contract opens, without bonuses.
+  const ranksAt = [0, 0, 1, 1, 1, 2, 2, 3];
+  contracts.forEach((contract, i) => {
+    const career = recruit("Ada", "analyst", 5);
+    for (const k of [-0.03, 0.03]) {
       const ok = designs.some((d) => {
-        const a = Math.max(0, reach(d, k));
-        return (
-          !assemble(d).issue &&
-          Object.values(d).every((id) => !(id in store) || store[id] <= rank) &&
-          c.carry.every((id) => Object.values(d).includes(id)) &&
-          c.goals.every((g) => {
-            const x = { a, v: a * 10, h: a * 50 }[g.key];
-            return x >= (g.min ?? 0) && x <= (g.max ?? Infinity);
-          })
-        );
+        if (assemble(d).issue) return false;
+        const parts = Object.values(d);
+        if (parts.some((id) => id in store && store[id] > ranksAt[i]))
+          return false;
+        if (!contract.carry.every((id) => parts.includes(id))) return false;
+        const { mass, thrust } = assemble(d).scenario;
+        const scenario = validate(mass, thrust * (1 + k));
+        const c = { ...career, design: d };
+        return cutoffs(c, contract).some((cutoff) => {
+          const r = results(
+            simulate(scenario, flightProfile(c, cutoff), 20),
+            aboveAt(contract),
+          );
+          return contract.goals.every((g) => meets(g, r));
+        });
       });
-      expect(ok, c.title + " at " + k).toBe(true);
-    });
+      expect(ok, contract.title + " at " + k).toBe(true);
+    }
+  });
 });
 it("opens the test stand at Test Engineer and limits firings", () => {
   const start = recruit("Ada", "analyst", 5);
@@ -206,13 +282,13 @@ it("opens the test stand at Test Engineer and limits firings", () => {
     ...start,
     completed: ["static-fire", "first-flight"],
   };
-  const heavy = contracts[2];
+  const heavy = contracts[3];
   expect(knownThrust(career, heavy)).toMatchObject({ source: "label" });
   career = testFire(testFire(career, heavy, 20, 90), heavy, 20, 90);
   expect(firingsLeft(career, heavy)).toBe(0);
   expect(testFire(career, heavy, 20, 90)).toBe(career);
-  expect(firingsLeft(career, contracts[3])).toBe(2);
-  expect(parse(JSON.stringify({ version: 2, ...career }))).toEqual(career);
+  expect(firingsLeft(career, contracts[4])).toBe(2);
+  expect(parse(JSON.stringify({ version: 3, ...career }))).toEqual(career);
 });
 it("narrows the thrust estimate with longer burns, and it is honest", () => {
   let inside = 0,
@@ -222,10 +298,10 @@ it("narrows the thrust estimate with longer burns, and it is honest", () => {
       ...recruit("Ada", "analyst", seed),
       completed: ["static-fire", "first-flight"],
     };
-    career = testFire(career, contracts[2], 20, 92);
-    const known = knownThrust(career, contracts[2]);
+    career = testFire(career, contracts[3], 20, 92);
+    const known = knownThrust(career, contracts[3]);
     if (known.source !== "stand") continue;
-    const real = flightScenario(career, contracts[2]).thrust;
+    const real = flightScenario(career, contracts[3]).thrust;
     count++;
     if (Math.abs(known.thrust - real) <= known.error) inside++;
   }
@@ -290,11 +366,13 @@ it("has Mara question only hopeless launches, and only early on", () => {
     design: { ...start.design, Structure: "s1", Engine: "e1" },
   };
   expect(doubtful(fixed, contracts[1])).toBe(false);
+  // Too high on a full tank, but a cutoff can bring it into the slot.
+  expect(doubtful(fixed, contracts[2])).toBe(false);
   const senior = {
     ...start,
-    completed: contracts.slice(0, 4).map((c) => c.id),
+    completed: contracts.slice(0, 5).map((c) => c.id),
   };
-  expect(doubtful(senior, contracts[4])).toBe(false);
+  expect(doubtful(senior, contracts[5])).toBe(false);
 });
 it("upgrades a save from before engine testing", () => {
   const { seed, tests, ...old } = attempt(
@@ -308,7 +386,7 @@ it("upgrades a save from before engine testing", () => {
   );
   const text = JSON.stringify({ version: 1, ...old, log });
   const next = parse(text);
-  expect(next.log[0].thrust).toBe(150000);
+  expect(next.log[0]).toMatchObject({ thrust: 150000, burn: 25 });
   expect(next.completed).toEqual(["static-fire"]);
   // Reloading before the first save must not change the engines.
   expect(parse(text)).toEqual(next);
@@ -326,4 +404,41 @@ it("restores an interrupted flight exactly where it stopped", () => {
     expect(back.snapshot).toEqual(whole.snapshot);
     expect(back.history).toEqual(whole.history);
   }
+});
+
+it("restores a full flight, including an engine stopped by hand", () => {
+  const career = recruit("Ada", "analyst", 5);
+  const design = { ...career.design, Structure: "s1", Engine: "e1" };
+  const { scenario } = assemble(design);
+  const whole = new Flight(scenario, 120, profileOf(design));
+  whole.start();
+  whole.advance(9);
+  while (whole.lag) whole.advance(0);
+  whole.cut();
+  whole.advance(4.3);
+  while (whole.lag) whole.advance(0);
+  const back = restoreFlight(
+    scenario,
+    whole.snapshot.t,
+    profileOf(design, whole.engineStop!.t),
+  );
+  expect(back.snapshot).toEqual(whole.snapshot);
+  expect(back.engineStop).toEqual(whole.engineStop);
+  back.finish();
+  whole.finish();
+  expect(back.peak).toBe(whole.peak);
+  expect(back.landing).toBe(whole.landing);
+});
+
+it("keeps an older career and opens the contracts added since", () => {
+  const old = {
+    version: 2,
+    ...recruit("Ada", "analyst", 5),
+    completed: ["static-fire", "first-flight", "heavy-eyes", "gentle-hands"],
+  };
+  const career = parse(JSON.stringify(old));
+  expect(standing(career)).toMatchObject({ xp: 250, rank: 2 });
+  expect(isOpen(career, "ceiling")).toBe(true);
+  expect(isOpen(career, "hang-time")).toBe(true);
+  expect(isOpen(career, "sprint")).toBe(false);
 });

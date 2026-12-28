@@ -1,4 +1,5 @@
 import { useEffect, useReducer, useState } from "react";
+import type { Profile } from "./game/ascent";
 import type { Scenario } from "./game/domain";
 import { Flight } from "./game/flight";
 import { setEngine, unlock } from "./sound";
@@ -9,7 +10,7 @@ export function useRun(restored?: () => Flight | null) {
   const [speed, rate] = useState(1);
   const [, refresh] = useReducer((n) => n + 1, 0);
   const running = flight?.status === "Running";
-  const loud = running && !!flight?.scenario.thrust;
+  const loud = running && !!flight?.burning;
   useEffect(() => {
     // Phones stop drawing hidden pages, so time stops too.
     function hide() {
@@ -35,8 +36,10 @@ export function useRun(restored?: () => Flight | null) {
       last = now;
       if (now - published >= 99 || flight!.status !== "Running") {
         refresh();
-        if (flight!.status === "Running" && flight!.scenario.thrust)
-          setEngine(true, flight!.snapshot.h);
+        setEngine(
+          flight!.status === "Running" && flight!.burning,
+          flight!.snapshot.h,
+        );
         published = now;
       }
       if (flight!.status === "Running") id = requestAnimationFrame(frame);
@@ -50,9 +53,9 @@ export function useRun(restored?: () => Flight | null) {
     speed,
     rate,
     /** Starts a new flight, or pauses and resumes the current one. */
-    toggle(scenario: Scenario) {
+    toggle(scenario: Scenario, profile?: Profile) {
       unlock();
-      const next = flight ?? new Flight(scenario);
+      const next = flight ?? new Flight(scenario, 120, profile);
       if (running) next.pause();
       else next.start();
       select(next);
@@ -60,6 +63,17 @@ export function useRun(restored?: () => Flight | null) {
     },
     pause() {
       flight?.pause();
+      refresh();
+    },
+    /** Stops the engine now. Returns false when it was already off. */
+    cut() {
+      const done = !!flight?.cut();
+      refresh();
+      return done;
+    },
+    /** Runs the rest of the flight at once. */
+    skip() {
+      flight?.finish();
       refresh();
     },
     abort() {
@@ -78,8 +92,12 @@ export function Live({ value }: { value: string }) {
   return (
     <span className="live">
       {whole}
-      <i>.</i>
-      {part}
+      {part !== undefined && (
+        <>
+          <i>.</i>
+          {part}
+        </>
+      )}
     </span>
   );
 }
@@ -96,7 +114,7 @@ export function Speed({
       value={value}
       onChange={(e) => change(+e.target.value)}
     >
-      {[0.5, 1, 2, 5].map((n) => (
+      {[0.5, 1, 2, 5, 10].map((n) => (
         <option key={n} value={n}>
           {n}×
         </option>

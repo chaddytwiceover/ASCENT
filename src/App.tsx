@@ -37,8 +37,8 @@ export function App() {
       contracts.find((c) => !career.completed.includes(c.id)) ??
       contracts.at(-1)!);
   const finish = useCallback(
-    (flight: Flight, predicted: number) => {
-      const result = settle(career!, contract!, flight, predicted);
+    (flight: Flight, predicted: number, manual = false) => {
+      const result = settle(career!, contract!, flight, predicted, manual);
       update(result.career);
       return result.report;
     },

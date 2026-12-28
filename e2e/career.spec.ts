@@ -1,14 +1,28 @@
 import { test, expect, type Page } from "@playwright/test";
-async function fly(page: Page, call: string, warned = false) {
+async function launch(page: Page, call: string, cutoff = "", warned = false) {
   await page.getByLabel("Predicted altitude").fill(call);
+  await page.getByLabel("Engine cutoff").fill(cutoff);
   await page.getByRole("button", { name: "Launch", exact: true }).click();
   if (warned) {
     await page.getByRole("button", { name: "Launch anyway" }).click();
   }
   await expect(page.locator(".count")).toHaveText("3");
   await page.getByRole("button", { name: "Launch now" }).click();
-  await page.getByLabel("Simulation speed").selectOption("5");
-  await expect(page.locator(".debrief")).toBeVisible({ timeout: 40000 });
+}
+/** Waits out the flight, skipping the parachute ride down. */
+async function land(page: Page) {
+  await page.getByLabel("Simulation speed").selectOption("10");
+  const skip = page.getByRole("button", { name: "Skip to landing" });
+  const debrief = page.locator(".debrief");
+  await expect(skip.or(debrief)).toBeVisible({ timeout: 40000 });
+  // The flight may land on its own between the check and the tap.
+  if (await skip.isVisible())
+    await skip.click({ timeout: 2000 }).catch(() => {});
+  await expect(debrief).toBeVisible({ timeout: 10000 });
+}
+async function fly(page: Page, call: string, cutoff = "", warned = false) {
+  await launch(page, call, cutoff, warned);
+  await land(page);
 }
 for (const [width, height] of [
   [1440, 900],
@@ -53,7 +67,8 @@ for (const [width, height] of [
     await expect(page.getByRole("button", { name: /Test stand/ })).toHaveCount(
       0,
     );
-    await fly(page, "0");
+    // Without a cutoff it would get light enough to lift off.
+    await fly(page, "0", "25");
     const debrief = page.locator(".debrief");
     await expect(debrief).toContainText("Spot on");
     await expect(debrief).toContainText("Contract met");
@@ -63,10 +78,9 @@ for (const [width, height] of [
 
     // The issued rocket is underpowered. Mara asks once, then it has to fail.
     await page.getByRole("link", { name: "Accept: First Flight" }).click();
-    await fly(page, "300", true);
-    await expect(debrief).toContainText("You were 300.0 m off");
+    await fly(page, "300", "", true);
     await expect(debrief).toContainText("Contract missed");
-    await expect(debrief).toContainText("pad held it");
+    await expect(debrief).toContainText("the tank ran dry");
     await shot("missed");
     await button("Revise and retry").click();
     await page.getByRole("link", { name: "Hangar" }).click();
@@ -80,9 +94,35 @@ for (const [width, height] of [
     await page.getByRole("link", { name: "Go to the pad" }).click();
     await expect(page.getByLabel("Predicted altitude")).toBeVisible();
     await shot("brief");
-    await fly(page, "260");
+    await fly(page, "3500");
+    await expect(debrief).toContainText("Contract met");
     await expect(debrief).toContainText("Promoted to Test Engineer");
+    await expect(debrief).toContainText("Engine off");
     await shot("promoted");
+    await page.getByRole("link", { name: "Back to hub" }).click();
+
+    // Ceiling: watch the predicted peak and stop the engine by hand.
+    await page.getByRole("link", { name: "Accept: Ceiling" }).click();
+    await launch(page, "1300");
+    const peak = page.locator(".readout.yours .live");
+    await expect
+      .poll(
+        async () => parseFloat((await peak.innerText()).replace(/,/g, "")),
+        {
+          timeout: 40000,
+          intervals: [50],
+        },
+      )
+      .toBeGreaterThan(1150);
+    await page.getByRole("button", { name: "Cut engine" }).click();
+    await expect(
+      page.getByRole("button", { name: "Cut engine" }),
+    ).toBeDisabled();
+    await shot("cut");
+    await land(page);
+    await expect(debrief).toContainText("Contract met");
+    await expect(debrief).toContainText("you stopped it by hand");
+    await expect(debrief).toContainText("No bonus after a cut by hand");
     await page.getByRole("link", { name: "Back to hub" }).click();
 
     await page.getByRole("link", { name: "Accept: Heavy Eyes" }).click();
@@ -113,7 +153,8 @@ for (const [width, height] of [
     await page.getByRole("link", { name: "Hub" }).click();
     await expect(page.locator(".rank")).toHaveText("Test Engineer");
     await nav("Log").click();
-    await expect(page.locator(".flights tbody tr")).toHaveCount(3);
+    await expect(page.locator(".flights tbody tr")).toHaveCount(4);
+    await expect(page.getByRole("cell", { name: /by hand/ })).toBeVisible();
     await expect(page.getByRole("cell", { name: "88%" })).toBeVisible();
     await shot("log");
     await button("Start over").click();

@@ -10,6 +10,7 @@ async function accept(page: Page) {
   await page.getByRole("button", { name: "Start career" }).tap();
   await page.getByRole("link", { name: "Accept: Static Fire" }).tap();
   await page.getByLabel("Predicted altitude").fill("0");
+  await page.getByLabel("Engine cutoff").fill("25");
 }
 async function lift(page: Page) {
   await page.getByRole("button", { name: "Launch", exact: true }).tap();
@@ -151,6 +152,7 @@ test("plays offline once installed", async ({ page, context }) => {
   // The 3D view was never opened online, so this proves it was saved too.
   await expect(page.locator(".window canvas")).toBeVisible({ timeout: 15000 });
   await page.getByLabel("Predicted altitude").fill("0");
+  await page.getByLabel("Engine cutoff").fill("25");
   await lift(page);
   const manifest = await page.evaluate(() =>
     fetch("/manifest.webmanifest").then((r) => r.json()),

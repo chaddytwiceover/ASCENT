@@ -1,6 +1,7 @@
 import { assemble, catalog, slots, type Design } from "./catalog";
-import { forces, validate, type Scenario } from "./domain";
-import type { Flight } from "./flight";
+import { profileOf, timeAbove, type Profile } from "./ascent";
+import { validate, type Scenario } from "./domain";
+import { Flight } from "./flight";
 import {
   allowance,
   bench,
@@ -40,13 +41,16 @@ export const backgrounds = {
 };
 export type Background = keyof typeof backgrounds;
 
-type Reading = "h" | "v" | "a";
+type Reading = "h" | "v" | "a" | "burn" | "above";
 export const readings: Record<Reading, [name: string, unit: string]> = {
-  h: ["Altitude at T+10 s", "m"],
-  v: ["Speed at T+10 s", "m/s"],
-  a: ["Acceleration", "m/s²"],
+  h: ["Peak altitude", "m"],
+  v: ["Top speed", "m/s"],
+  a: ["Peak acceleration", "m/s²"],
+  burn: ["Engine burn", "s"],
+  above: ["Time above", "s"],
 };
-type Goal = { key: Reading; min?: number; max?: number };
+/** "above" goals also name the altitude, in metres. */
+type Goal = { key: Reading; min?: number; max?: number; at?: number };
 export type Contract = {
   id: string;
   title: string;
@@ -68,10 +72,13 @@ export const contracts: Contract[] = [
     title: "Static Fire",
     from: "Mara Voss, Test Stand Lead",
     brief:
-      "First day, so let's keep it on the ground. Run a full 10-second burn without the rocket leaving my pad. I mean it about the pad.",
+      "First day, so let's keep it on the ground. Run the engine for at least 20 seconds without the rocket leaving my pad. Careful: it gets lighter as it burns. Set a cutoff.",
     win: "Pad's still here. So are you. Good start.",
     loss: "I asked for one thing, and it was the pad.",
-    goals: [{ key: "h", max: 0 }],
+    goals: [
+      { key: "burn", min: 20 },
+      { key: "h", max: 0 },
+    ],
     carry: [],
     xp: 40,
     rp: 10,
@@ -81,23 +88,39 @@ export const contracts: Contract[] = [
     title: "First Flight",
     from: "Mara Voss, Test Stand Lead",
     brief:
-      "Pad survived. Now I want one in the air. Get above 200 metres in 10 seconds. The engine you just burned can't lift that stack, so visit the hangar first.",
+      "Pad survived. Now I want one in the air, and I mean properly: past 1,000 metres. The engine you just burned can't do that, so visit the hangar first.",
     win: "That's how it's done. Try not to look so surprised.",
-    loss: "Still on the ground, or near enough. Check what you're lifting.",
-    goals: [{ key: "h", min: 200 }],
+    loss: "Not high enough. Check what you're lifting, and with what.",
+    goals: [{ key: "h", min: 1000 }],
     carry: [],
     xp: 60,
     rp: 20,
+  },
+  {
+    id: "ceiling",
+    title: "Ceiling",
+    from: "Juno Reyes, Range Operations",
+    brief:
+      "Air traffic gave us a slot between 1,000 and 1,600 metres, and not a metre more. Your rocket goes much higher than that, so you'll have to stop the engine in time.",
+    win: "Inside the slot. Air traffic didn't even call.",
+    loss: "Outside the slot. That's a phone call I didn't want.",
+    goals: [
+      { key: "h", min: 1000 },
+      { key: "h", max: 1600 },
+    ],
+    carry: [],
+    xp: 50,
+    rp: 15,
   },
   {
     id: "heavy-eyes",
     title: "Heavy Eyes",
     from: "Dr. Ilan Okoro, Earth Observation",
     brief:
-      "My Survey array weighs 4,200 kg and everyone keeps telling me it's too heavy to fly. Prove them wrong. I need 140 metres for a clean look at the valley.",
+      "My Survey array weighs 4,200 kg and everyone keeps telling me it's too heavy to fly. Prove them wrong. I need 1,800 metres for a clean look at the valley.",
     win: "Told them. The pictures are beautiful.",
     loss: "Close, but I can't photograph a valley from down there.",
-    goals: [{ key: "h", min: 140 }],
+    goals: [{ key: "h", min: 1800 }],
     carry: ["p2"],
     xp: 70,
     rp: 20,
@@ -107,28 +130,41 @@ export const contracts: Contract[] = [
     title: "Gentle Hands",
     from: "Dr. Ilan Okoro, Earth Observation",
     brief:
-      "The Iris imager has a cracked mount and no time for repairs. Keep acceleration at 3 m/s² or less, but still clear 90 metres. Yes, extra weight is allowed.",
+      "The Iris imager has a cracked mount. Keep acceleration at 4.5 m/s² or less, but still clear 1,000 metres. A rocket pushes harder as its tanks empty, so think about when to stop.",
     win: "Not one new crack. I may hug the engine.",
     loss: "That was no good for Iris. Gentle, but still high enough.",
     goals: [
-      { key: "h", min: 90 },
-      { key: "a", max: 3 },
+      { key: "h", min: 1000 },
+      { key: "a", max: 4.5 },
     ],
     carry: ["p1"],
     xp: 80,
     rp: 25,
   },
   {
+    id: "hang-time",
+    title: "Hang Time",
+    from: "Dr. Sefa Mensah, Atmospheric Sampling",
+    brief:
+      "My sampler needs clean air above 2,000 metres for 100 seconds in total, going up and coming down. The chute buys you time on the way down, so climb high.",
+    win: "Every filter is full. Lovely, dirty air.",
+    loss: "The filters are half empty. I need longer up there.",
+    goals: [{ key: "above", at: 2000, min: 100 }],
+    carry: [],
+    xp: 60,
+    rp: 20,
+  },
+  {
     id: "sprint",
     title: "Sprint",
     from: "Juno Reyes, Range Operations",
     brief:
-      "Weather gives us one short window. I need a rocket past 500 metres in 10 seconds and moving at 100 m/s or better. Bring a bigger engine.",
+      "Weather gives us one short window. I need a rocket that tops 220 m/s and climbs past 4,500 metres. Bring your biggest engine and enough to feed it.",
     win: "Window's closed and we made it with time to spare.",
-    loss: "Too slow. The weather won't wait for us.",
+    loss: "Too slow or too low. The weather won't wait for us.",
     goals: [
-      { key: "h", min: 500 },
-      { key: "v", min: 100 },
+      { key: "v", min: 220 },
+      { key: "h", min: 4500 },
     ],
     carry: [],
     xp: 150,
@@ -139,10 +175,10 @@ export const contracts: Contract[] = [
     title: "The Director's Flight",
     from: "Director Amara Lind",
     brief:
-      "I'm retiring, and the board wants to see who should replace me. Fly the Survey array under a Summit fairing past 570 metres. Every kilogram will matter.",
+      "I'm retiring, and the board wants to see who should replace me. Fly the Survey array under a Summit fairing past 3,800 metres. Every kilogram will matter.",
     win: "Well. I'd better clear my desk.",
     loss: "The board is patient. Once. Go again.",
-    goals: [{ key: "h", min: 570 }],
+    goals: [{ key: "h", min: 3800 }],
     carry: ["p2", "b2"],
     xp: 200,
     rp: 0,
@@ -173,12 +209,21 @@ export type Report = {
   design: Design;
   /** What the engine really delivered, in newtons. */
   thrust: number;
+  /** Planned engine stop in seconds, if there was one. */
+  cutoff?: number;
+  /** The engine was stopped by hand during the flight. */
+  manual: boolean;
   outcome: "success" | "missed" | "aborted";
   predicted: number;
+  /** Flight time, peak altitude, top speed and peak acceleration. */
   t: number;
   h: number;
   v: number;
   a: number;
+  /** Seconds the engine burned. */
+  burn: number;
+  /** Seconds above the contract's "above" altitude, if it has one. */
+  above?: number;
   accurate: boolean;
   xp: number;
   rp: number;
@@ -270,13 +315,26 @@ export function blockers(career: Career, contract: Contract) {
       found.push(`This contract requires the ${lookup(id).part.name}.`);
   return found;
 }
-export const meets = ({ key, min, max }: Goal, r: Record<Reading, number>) =>
-  (min === undefined || r[key] >= min) && (max === undefined || r[key] <= max);
-export function describe({ key, min, max }: Goal) {
-  const [name, unit] = readings[key];
-  if (key === "h" && max === 0) return "Stay on the pad for the full 10 s";
-  return `${name}: ${min === undefined ? "at most " + max : "at least " + min} ${unit}`;
+type Results = Record<Exclude<Reading, "above">, number> & { above?: number };
+export function meets({ key, min, max }: Goal, r: Results) {
+  const x = r[key] ?? 0;
+  return (min === undefined || x >= min) && (max === undefined || x <= max);
 }
+/** Short name of a goal's reading, such as "Time above 2,000 m". */
+export function goalName({ key, at }: Goal) {
+  const [name] = readings[key];
+  return key === "above" ? `${name} ${at?.toLocaleString("en")} m` : name;
+}
+export function describe(goal: Goal) {
+  const { key, min, max } = goal;
+  if (key === "h" && max === 0) return "Never leave the pad";
+  const unit = readings[key][1];
+  const n = (min ?? max)!.toLocaleString("en");
+  return `${goalName(goal)}: ${min === undefined ? "at most " + n : "at least " + n} ${unit}`;
+}
+/** The "above" altitude a contract measures, if any. */
+export const aboveAt = (contract: Contract) =>
+  contract.goals.find((g) => g.key === "above")?.at;
 /** Rank that opens the test stand. */
 export const standRank = 1;
 /** Mara watches over launches until this rank. */
@@ -288,6 +346,25 @@ const engineBench = (career: Career, contract: string) =>
 export function flightScenario(career: Career, contract: Contract): Scenario {
   const { mass } = assemble(career.design).scenario;
   return validate(mass, engineBench(career, contract.id).thrust);
+}
+export const flightProfile = (career: Career, cutoff?: number): Profile =>
+  profileOf(career.design, cutoff);
+/** A whole flight, run at once. Used for checks, never shown as a forecast. */
+export function simulate(scenario: Scenario, profile: Profile, hz = 120) {
+  const flight = new Flight(scenario, hz, profile);
+  flight.start();
+  flight.finish();
+  return flight;
+}
+/** What a finished flight measured, for the contract's goals. */
+export function results(flight: Flight, at?: number): Results {
+  return {
+    h: flight.peak,
+    v: flight.topSpeed,
+    a: flight.peakAcceleration,
+    burn: flight.engineStop?.t ?? (flight.burning ? flight.snapshot.t : 0),
+    ...(at === undefined ? {} : { above: timeAbove(flight.history, at) }),
+  };
 }
 /** The best the player can know about the fitted engine's thrust. */
 export function knownThrust(career: Career, contract: Contract): Estimate {
@@ -320,15 +397,29 @@ export function test(
     tests: [...career.tests, { contract: contract.id, engine, burn, limit }],
   };
 }
-/** Mara asks once when no engine within its label's spread could do the job. */
+/**
+ * Mara asks once when no engine within its label's spread could do the job,
+ * whatever cutoff the player chose. A coarse step keeps this quick on phones.
+ */
 export function doubtful(career: Career, contract: Contract) {
   if (standing(career).rank >= soloRank) return false;
   const { mass } = assemble(career.design).scenario;
   const label = labelThrust(career.design.Engine);
-  return ![-1, -0.5, 0, 0.5, 1].some((k) => {
-    const { a } = forces(validate(mass, label * (1 + k * spread)));
-    return contract.goals.every((g) => meets(g, { a, v: a * 10, h: a * 50 }));
-  });
+  const at = aboveAt(contract);
+  const full = profileOf(career.design);
+  const burn = full.propellant / (label / 2000);
+  const cutoffs = [
+    undefined,
+    ...Array.from({ length: 40 }, (_, i) => ((i + 1) * burn) / 40),
+  ];
+  return ![-1, 0, 1].some((k) =>
+    cutoffs.some((cutoff) => {
+      const scenario = validate(mass, label * (1 + k * spread));
+      const flight = simulate(scenario, profileOf(career.design, cutoff), 20);
+      const r = results(flight, at);
+      return contract.goals.every((g) => meets(g, r));
+    }),
+  );
 }
 /** Within tolerance of the measured altitude, or within 1 m when it is near zero. */
 export const isAccurate = (
@@ -344,24 +435,33 @@ export function settle(
   contract: Contract,
   flight: Flight,
   predicted: number,
+  manual = false,
 ): { career: Career; report: Report } {
-  const { t, h, v } = flight.snapshot;
-  const { a } = forces(flight.scenario);
+  const at = aboveAt(contract);
+  const r = results(flight, at);
+  const { h, v, a, burn } = r;
+  const { t } = flight.snapshot;
   const finished = flight.status === "Complete";
   const outcome = !finished
     ? "aborted"
-    : contract.goals.every((g) => meets(g, { h, v, a }))
+    : contract.goals.every((g) => meets(g, r))
       ? "success"
       : "missed";
+  // A hand on the cutoff can steer the peak onto the call, so only a
+  // hands-off flight can earn the prediction bonus.
   const accurate =
     finished &&
+    !manual &&
     isAccurate(predicted, h, backgrounds[career.background].tolerance);
-  // Mass and thrust fix the answer, so a stack flown before is no longer a prediction.
+  // Mass, thrust and cutoff fix the answer, so a plan flown before is no
+  // longer a prediction.
   const { mass, thrust } = flight.scenario;
+  const cutoff = flight.profile?.cutoff;
   const seen = career.log.some(
     (r) =>
       r.contract === contract.id &&
       r.thrust === thrust &&
+      r.cutoff === cutoff &&
       assemble(r.design).scenario.mass === mass,
   );
   const first =
@@ -375,12 +475,16 @@ export function settle(
     contract: contract.id,
     design: career.design,
     thrust,
+    ...(cutoff === undefined ? {} : { cutoff }),
+    manual,
     outcome,
     predicted,
     t,
     h,
     v,
     a,
+    burn,
+    ...(r.above === undefined ? {} : { above: r.above }),
     accurate,
     xp: (first ? contract.xp : 0) + (earned ? bonus.xp : 0),
     rp: (first ? contract.rp : 0) + (earned ? bonus.rp : 0),

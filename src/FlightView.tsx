@@ -39,11 +39,7 @@ export function FlightView({
   const [ready, setReady] = useState(false);
   const [failed, fail] = useState(false);
   const wanted = view !== "schematic" && !failed;
-  const lit =
-    !!flight &&
-    flight.scenario.thrust > 0 &&
-    status !== "Aborted" &&
-    status !== "Fault";
+  const lit = !!flight?.burning && status !== "Ready";
 
   useEffect(() => {
     if (!wanted) return;
@@ -79,7 +75,8 @@ export function FlightView({
       launch.current?.draw({
         height: flight?.renderHeight ?? 0,
         time: flight?.snapshot.t ?? 0,
-        lit,
+        lit: !!flight?.burning && flight.status !== "Ready",
+        chute: !!flight?.chute,
         mode,
         call,
       });

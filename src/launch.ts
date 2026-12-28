@@ -13,6 +13,8 @@ type Frame = {
   height: number;
   time: number;
   lit: boolean;
+  /** The recovery chute is open. */
+  chute?: boolean;
   mode: Camera;
   call?: number;
 };
@@ -202,6 +204,36 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     flame.add(cone);
   }
   scene.add(flame);
+  // Recovery chute: a striped canopy on four lines, opened at the peak.
+  const chute = new T.Group();
+  const canopy = new T.Mesh(
+    new T.SphereGeometry(3.6, 24, 8, 0, Math.PI * 2, 0, Math.PI / 2.6),
+    new T.MeshStandardMaterial({
+      color: "#f7faf8",
+      side: T.DoubleSide,
+      roughness: 0.9,
+    }),
+  );
+  canopy.scale.y = 0.55;
+  canopy.position.y = 7;
+  const band = new T.Mesh(
+    new T.CylinderGeometry(2.9, 3.15, 0.5, 24, 1, true),
+    new T.MeshStandardMaterial({ color: "#a0148c", side: T.DoubleSide }),
+  );
+  band.position.y = 7.5;
+  chute.add(canopy, band);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4;
+    const end = new T.Vector3(Math.cos(a) * 3, 7.3, Math.sin(a) * 3);
+    const line = new T.Line(
+      new T.BufferGeometry().setFromPoints([new T.Vector3(0, 0, 0), end]),
+      new T.LineBasicMaterial({ color: "#2a3a3f" }),
+    );
+    chute.add(line);
+  }
+  chute.visible = false;
+  scene.add(chute);
+  const fog = scene.fog;
   const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
   // Exhaust rolling off the deck, which shows the engine burning on the pad.
   const steam = Array.from({ length: 26 }, (_, i) => {
@@ -239,6 +271,11 @@ export function createLaunch(canvas: HTMLCanvasElement) {
     const base = deck + next.height,
       mid = base + size / 2;
     vehicle.position.y = mid;
+    chute.visible = !!next.chute;
+    chute.position.y = base + size;
+    // High flights would vanish into the haze, so it follows the climb.
+    fog.near = 700 + next.height;
+    fog.far = 8000 + next.height * 2;
     flame.visible = next.lit;
     flame.position.y = base + 0.05;
     // Flicker depends on simulation time, so a paused run is a frozen frame.

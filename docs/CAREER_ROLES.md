@@ -1,6 +1,6 @@
 # Real roles and how ASCENT uses them
 
-**Status:** approved by the project owner on 27 December 2026. Step A is built. The other steps are not built unless marked *in game*.
+**Status:** approved by the project owner on 27 December 2026. Step A is built. The other steps are not built unless marked _in game_.
 
 **Evidence:** facts carry a link. They come from search excerpts, because this environment could not open the NASA and BLS pages. Check the linked page before quoting a fact in the game. Everything under "In the game" is a design idea, not a claim about the real job.
 
@@ -10,13 +10,13 @@ Before step A, the ladder ran Engineering Intern → Junior Scientist → Aerosp
 
 **Recommendation:** share the first two ranks, choose a path at the third, and meet again at Mission Director.
 
-| Rank | Engineering | Science | Operations |
-|---|---|---|---|
-| 1 | Engineering Intern | same | same |
-| 2 | Test Engineer | same | same |
-| 3 | Aerospace Engineer | Research Scientist | Flight Controller |
-| 4 | Chief Engineer | Principal Investigator | Flight Director |
-| 5 | Mission Director | same | same |
+| Rank | Engineering        | Science                | Operations        |
+| ---- | ------------------ | ---------------------- | ----------------- |
+| 1    | Engineering Intern | same                   | same              |
+| 2    | Test Engineer      | same                   | same              |
+| 3    | Aerospace Engineer | Research Scientist     | Flight Controller |
+| 4    | Chief Engineer     | Principal Investigator | Flight Director   |
+| 5    | Mission Director   | same                   | same              |
 
 A real research scientist usually arrives through a doctorate and postdoctoral work, not a test stand. The shared start is a deliberate simplification. The game can explain it as an agency rotation programme.
 
@@ -26,13 +26,14 @@ A real research scientist usually arrives through a doctorate and postdoctoral w
 
 **Real job:** assists engineers with [research, design, test and evaluation](https://www.nasa.gov/careers/pathways/) under guidance. One Stennis intern worked on [test stand camera systems](https://www.nasa.gov/general/from-service-to-space-systems-a-pathways-journey-to-nasa/).
 
-**In the game:** supervised jobs with a small set of parts. *In game:* Static Fire and First Flight. Add a mentor, Mara, who signs off each launch. If the rocket can't meet the objective she asks "Are you sure?" once, without giving the answer.
+**In the game:** supervised jobs with a small set of parts. _In game:_ Static Fire and First Flight. Add a mentor, Mara, who signs off each launch. If the rocket can't meet the objective she asks "Are you sure?" once, without giving the answer.
 
 ### 2. Test Engineer
 
 **Real job:** writes [test procedures and hazard analyses](https://www.wearedevelopers.com/jobs/ext/2190148-test-engineer), runs static fires, watches telemetry and leads the data review. Tests have preset limits that stop them automatically. NASA's January 2021 SLS core stage firing [ended at 67.2 seconds](https://www.nasa.gov/blogs/artemis/2021/01/19/green-run-update-data-and-inspections-indicate-core-stage-in-good-condition/) when a hydraulic reading crossed a limit that was deliberately conservative.
 
 **In the game:** make testing worth doing.
+
 - Every engine's true thrust differs slightly from its label. Launching untested means predicting with an uncertain number.
 - The player spends a test firing to measure it. The gauge is noisy, so a longer burn gives a better average.
 - The player sets the shutdown limit. Too tight ends a healthy test early, too loose risks the engine.
@@ -48,7 +49,7 @@ A real research scientist usually arrives through a doctorate and postdoctoral w
 
 **Real job:** [designs experiments, analyses data and seeks funding](https://www.bls.gov/ooh/life-physical-and-social-science/physicists-and-astronomers.htm), usually in a team with engineers and technicians.
 
-**In the game:** the flight is a means to get data. The player picks an instrument and the conditions it needs, such as time above an altitude or a gentle ride. Better data pays more and can open follow-up contracts. *Partly in game:* Heavy Eyes and Gentle Hands come from a scientist client.
+**In the game:** the flight is a means to get data. The player picks an instrument and the conditions it needs, such as time above an altitude or a gentle ride. Better data pays more and can open follow-up contracts. _Partly in game:_ Heavy Eyes and Gentle Hands come from a scientist client.
 
 ### 3c. Flight Controller
 
@@ -82,12 +83,12 @@ A real research scientist usually arrives through a doctorate and postdoctoral w
 
 ## Supporting cast
 
-| Real role | What they do | In the game |
-|---|---|---|
-| Launch Director | [Plans and manages the countdown](https://www.nasa.gov/people/kennedy-biographies-blackwell-thompson/) | Runs the countdown before launch |
-| Range Safety Officer | Can [end a flight](https://en.wikipedia.org/wiki/Range_safety) that becomes dangerous | Sets the abort limits. Fits Juno Reyes |
-| Launch Weather Officer | [Forecasts the chance of breaking launch rules](https://foxweather.com/earth-space/forecasting-for-a-rocket-launch-begins-months-before-liftoff) | Gives odds for each launch window: go now or wait |
-| Technician | [Builds, instruments and measures](https://www.bls.gov/ooh/architecture-and-engineering/aerospace-engineering-and-operations-technicians.htm) hardware | Warns about part condition. Matches the Propulsion tech background |
+| Real role              | What they do                                                                                                                                           | In the game                                                        |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| Launch Director        | [Plans and manages the countdown](https://www.nasa.gov/people/kennedy-biographies-blackwell-thompson/)                                                 | Runs the countdown before launch                                   |
+| Range Safety Officer   | Can [end a flight](https://en.wikipedia.org/wiki/Range_safety) that becomes dangerous                                                                  | Sets the abort limits. Fits Juno Reyes                             |
+| Launch Weather Officer | [Forecasts the chance of breaking launch rules](https://foxweather.com/earth-space/forecasting-for-a-rocket-launch-begins-months-before-liftoff)       | Gives odds for each launch window: go now or wait                  |
+| Technician             | [Builds, instruments and measures](https://www.bls.gov/ooh/architecture-and-engineering/aerospace-engineering-and-operations-technicians.htm) hardware | Warns about part condition. Matches the Propulsion tech background |
 
 Mission control [takes over from the launch team](https://www.nasa.gov/missions/artemis/orion/artemis-i-mission-control-at-a-glance) around booster ignition. That is a natural point to switch from countdown to flight screens.
 
@@ -101,13 +102,13 @@ Mission control [takes over from the launch team](https://www.nasa.gov/missions/
 
 ## Build order
 
-| Step | Adds | Roles it makes real | Needs |
-|---|---|---|---|
-| A (built) | Engine variation, test firings, shutdown limits, mentor | Intern, Test Engineer | Seeded noise. Current flight physics is enough |
-| B | Fuel burn, engine cutoff, drag, descent, live calls | Flight Controller | New flight physics with analytic checks |
-| C | Path choice, load limits, instruments, design comparison | Aerospace Engineer, Research Scientist | Step B and a save migration |
-| D | Reviews, proposals, go/no-go poll, weather | Chief Engineer, PI, Flight Director | Step C |
-| E | Season, budget and staff | Mission Director | Step D |
+| Step      | Adds                                                     | Roles it makes real                    | Needs                                          |
+| --------- | -------------------------------------------------------- | -------------------------------------- | ---------------------------------------------- |
+| A (built) | Engine variation, test firings, shutdown limits, mentor  | Intern, Test Engineer                  | Seeded noise. Current flight physics is enough |
+| B (built) | Fuel burn, engine cutoff, drag, descent, live calls      | Flight Controller                      | New flight physics with analytic checks        |
+| C         | Path choice, load limits, instruments, design comparison | Aerospace Engineer, Research Scientist | Step B and a save migration                    |
+| D         | Reviews, proposals, go/no-go poll, weather               | Chief Engineer, PI, Flight Director    | Step C                                         |
+| E         | Season, budget and staff                                 | Mission Director                       | Step D                                         |
 
 Start with A. It gives the first two ranks their own work without waiting for new flight physics. Rank names should change in step C with the path choice, so existing saves migrate once.
 

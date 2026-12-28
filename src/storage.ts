@@ -12,7 +12,7 @@ import {
 } from "./game/career";
 
 const key = "ascent.career";
-const version = 2;
+const version = 3;
 const outcomes = ["success", "missed", "aborted"];
 
 function check(ok: unknown): asserts ok {
@@ -31,7 +31,8 @@ export function parse(text: string): Career {
   const data = JSON.parse(text);
   // Version 1 had no engine variation, so its engines matched their labels.
   const old = data?.version === 1;
-  check(old || data?.version === version);
+  // Versions 1 and 2 flew ten-second burns with no cutoff.
+  check(old || data?.version === 2 || data?.version === version);
   const known = contracts.map((c) => c.id);
   check(typeof data.name === "string" && data.name && data.name.length <= 24);
   check(Object.hasOwn(backgrounds, data.background));
@@ -42,8 +43,33 @@ export function parse(text: string): Career {
     const thrust = old ? scenario.thrust : r.thrust;
     check(Number.isFinite(thrust));
     check(known.includes(r.contract) && outcomes.includes(r.outcome));
-    check([r.predicted, r.t, r.h, r.v, r.a, r.xp, r.rp].every(Number.isFinite));
-    return { ...r, thrust, accurate: r.accurate === true };
+    const burn = r.burn ?? r.t;
+    check(
+      [r.predicted, r.t, r.h, r.v, r.a, burn, r.xp, r.rp].every(
+        Number.isFinite,
+      ),
+    );
+    check(r.cutoff === undefined || Number.isFinite(r.cutoff));
+    check(r.above === undefined || Number.isFinite(r.above));
+    const report: Report = {
+      contract: r.contract,
+      design: r.design,
+      thrust,
+      ...(r.cutoff === undefined ? {} : { cutoff: r.cutoff }),
+      manual: r.manual === true,
+      outcome: r.outcome,
+      predicted: r.predicted,
+      t: r.t,
+      h: r.h,
+      v: r.v,
+      a: r.a,
+      burn,
+      ...(r.above === undefined ? {} : { above: r.above }),
+      accurate: r.accurate === true,
+      xp: r.xp,
+      rp: r.rp,
+    };
+    return report;
   });
   const seed = old ? hash(data.name) : data.seed;
   check(Number.isSafeInteger(seed) && seed >= 0);
@@ -70,11 +96,12 @@ export function parse(text: string): Career {
     })),
     design: data.design,
     bought: ids(data.bought, Object.keys(store)),
-    completed: ids(data.completed, known),
+    completed: known.filter((id) => ids(data.completed, known).includes(id)),
     bonuses: ids(data.bonuses, known),
     log,
   };
-  check(career.completed.every((id, i) => id === known[i]));
+  // Contracts added since a save was made stay open to play, so completed
+  // contracts need not run in story order.
   check(standing(career).rp >= 0);
   check(Object.values(career.design).every((id) => owns(career, id)));
   return career;
@@ -119,6 +146,9 @@ export type Unfinished = {
   t: number;
   mass: number;
   thrust: number;
+  /** When the engine stops or stopped, planned or by hand. */
+  cutoff?: number;
+  manual?: boolean;
 };
 export function saveFlight(flight: Unfinished | null) {
   try {
@@ -133,7 +163,10 @@ export function loadFlight(): Unfinished | null {
     const x = JSON.parse(localStorage.getItem(flightKey) ?? "null");
     check([x.call, x.t, x.mass, x.thrust].every(Number.isFinite));
     check(typeof x.contract === "string" && x.call >= 0);
-    check(x.t >= 0 && x.t < 10);
+    check(x.t >= 0 && x.t < 1800);
+    check(
+      x.cutoff === undefined || (Number.isFinite(x.cutoff) && x.cutoff >= 0),
+    );
     return x;
   } catch {
     return null;

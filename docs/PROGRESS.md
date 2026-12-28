@@ -79,3 +79,18 @@ A review of the phone build on 28 December 2026 found the launch controls off sc
 Browser tests cover each of these on an emulated iPhone 13 in Chromium. Not tested: real phones, Safari, how the sound comes across on phone speakers, battery use and frame rate. There is still no cloud save or save export.
 
 Next milestone is step B: fuel burn, engine cutoff, drag and descent.
+
+## Step B: full flights
+
+Career flights now run from ignition to touchdown, with propellant burn, air drag, a coast to the peak and a parachute descent. The physics is in `src/game/ascent.ts` and `Flight`, and `docs/SCIENCE_MODEL.md` describes it. The sandbox keeps the ten-second model.
+
+- **Flight controller work.** The briefing takes an optional engine cutoff. In flight, "Peak if cut now" predicts the peak with drag, and **Cut engine** stops the engine. A cut by hand can meet a contract but earns no prediction bonus, since it can steer the peak onto the call.
+- **Contracts.** There are now eight. Ceiling (a slot between 1,000 and 1,600 m) and Hang Time (100 s above 2,000 m) are new. Static Fire needs a cutoff, because the issued rocket gets light enough to lift after about 36 s. Gentle Hands caps acceleration, which rises as the tank empties. Every altitude goal was retuned.
+- **Screens.** Readouts show the predicted peak and propellant left. Speeds go up to 10×, and **Skip to landing** finishes the descent at once. The 3D view shows a parachute. The debrief chart shows the whole flight and when the engine stopped, and the log shows the burn.
+- **Saves.** Saves move to version 3. Older flights become ten-second burns in the log. Completed contracts stay completed, and Ceiling and Hang Time open for careers already past them.
+
+Tests check the physics against the rocket equation, the drag coast formula and parachute terminal speed. They finish the whole career with every background, including near the weakest and strongest engines, and play the first four contracts in the browser at three screen sizes, one with a cut by hand.
+
+Not done: the sandbox has no fuel or drag. Nobody has playtested the difficulty. Flights now last up to about 7 minutes at 1×, so the skip button matters.
+
+Next milestone is step C: career paths, load limits, instruments and design comparison.

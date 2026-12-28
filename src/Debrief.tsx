@@ -15,15 +15,27 @@ import {
   type Contract,
   type Report,
 } from "./game/career";
+import type { Snapshot } from "./game/domain";
 import { labelThrust } from "./game/stand";
 import { Shell } from "./Shell";
 
-function reason(r: Report) {
+function reason(r: Report, stop?: Snapshot) {
   const { mass } = assemble(r.design).scenario;
   const weight = mass * 9.81;
+  const how = r.manual
+    ? "you stopped it by hand"
+    : r.cutoff !== undefined && r.burn >= r.cutoff - 1e-6
+      ? "your cutoff stopped it"
+      : "the tank ran dry";
+  if (!r.burn) return "The engine never lit.";
+  const burned = `The engine burned for ${num(r.burn, 1)} s before ${how}.`;
   if (!r.a)
-    return `Thrust never beat the rocket's ${num(weight)} N weight, so the pad held it in place.`;
-  return `Thrust beat weight by ${num(r.thrust - weight)} N. Spread over ${num(mass)} kg, that is ${num(r.a, 2)} m/s² for ${num(r.t, 1)} seconds.`;
+    return `${burned} Thrust never beat the rocket's ${num(weight)} N weight, so the pad held it in place.`;
+  const coast =
+    stop && r.h > stop.h
+      ? ` It was at ${num(stop.h)} m and ${num(stop.v)} m/s then, and coasted the last ${num(r.h - stop.h)} m.`
+      : "";
+  return `${burned}${coast} The push peaked at ${num(r.a, 1)} m/s² as the tank emptied, and top speed was ${num(r.v)} m/s.`;
 }
 function engineNews(r: Report) {
   if (!r.a) return "";
@@ -38,8 +50,13 @@ export function Debrief({
   contract,
   career,
   retry,
+  path,
+  stop,
 }: {
   report: Report;
+  /** The flight just flown, for the chart. */
+  path: readonly { t: number; h: number }[];
+  stop?: Snapshot;
   contract: Contract;
   /** The career after this flight was settled. */
   career: Career;
@@ -57,7 +74,8 @@ export function Debrief({
   const won = report.outcome === "success";
   const flew = report.outcome !== "aborted";
   const tolerance = backgrounds[career.background].tolerance * 100;
-  const goal = contract.goals.find((g) => g.key === "h");
+  const goals = contract.goals.filter((g) => g.key === "h" && g.max !== 0);
+  const goal = goals.find((g) => g.min !== undefined) ?? goals[0];
   return (
     <Shell at="" career>
       <main className="page debrief">
@@ -77,13 +95,13 @@ export function Debrief({
             ) : (
               <b className="st wa">▲ No result</b>
             )}{" "}
-            Called {num(report.predicted, 1)} m, flew {num(report.h, 1)} m.
+            Called {num(report.predicted, 1)} m, peaked at {num(report.h, 1)} m.
           </p>
           <div className="sheet">
             <CallChart
               call={report.predicted}
-              a={report.a}
-              t={report.t}
+              path={path}
+              stop={stop?.t}
               goal={goal?.min ?? goal?.max}
               most={goal?.min === undefined}
             />
@@ -109,11 +127,11 @@ export function Debrief({
             <>
               <h2>Terms</h2>
               <ul className="terms">
-                {contract.goals.map((g) => (
-                  <li key={g.key}>
+                {contract.goals.map((g, i) => (
+                  <li key={i}>
                     <span>{describe(g)}</span>
                     <b>
-                      {num(report[g.key], 1)} {readings[g.key][1]}
+                      {num(report[g.key] ?? 0, 1)} {readings[g.key][1]}
                     </b>
                     {meets(g, report) ? (
                       <b className="st ok">✓ Met</b>
@@ -123,7 +141,11 @@ export function Debrief({
                   </li>
                 ))}
                 <li>
-                  <span>Your call, within {tolerance}%</span>
+                  <span>
+                    {report.manual
+                      ? "Your call. No bonus after a cut by hand"
+                      : `Your call, within ${tolerance}%`}
+                  </span>
                   <b>
                     {report.h > 0
                       ? `${num((miss / report.h) * 100, 1)}% off`
@@ -137,7 +159,7 @@ export function Debrief({
                 </li>
               </ul>
               <p>
-                {reason(report)} {engineNews(report)}
+                {reason(report, stop)} {engineNews(report)}
               </p>
               <Portrait from={contract.from} size={48} />
               <blockquote>“{won ? contract.win : contract.loss}”</blockquote>

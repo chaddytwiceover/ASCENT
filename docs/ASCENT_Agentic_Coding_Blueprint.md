@@ -1,5 +1,7 @@
 # ASCENT — Aerospace Career RPG
+
 ## Agentic coding blueprint and game specification
+
 **Version:** 1.1 | **Status:** In development, see PROGRESS.md | **Science level:** understandable to an IB student or college freshman
 
 > **Scope change, 26 December 2026 (project owner):** ASCENT is a career-simulation RPG, not an educational game. Grading rubrics, competencies, curriculum mapping and teacher features are removed. IB / freshman level describes how complex the science may get.
@@ -65,15 +67,15 @@ The player must assemble a one-stage virtual rocket, predict whether it lifts of
 
 ### Required screens
 
-| Screen | Required interactions |
-|---|---|
-| Home | Continue, start new session, career/sandbox mode, settings |
-| Briefing | Mission objective, client, success conditions, rewards |
-| Assembly | 3D inspection orbit/pan/zoom, choose abstract engine/tank/body/payload modules, live mass and thrust-to-weight calculation |
-| Preflight | Prediction inputs, validity checks, warnings, launch/reset |
-| Flight | 3D vehicle, camera switching, pause/resume, time scale, live altitude/velocity/acceleration/mass telemetry, abort |
-| Debrief | Result and reason, prediction vs. measured result, plots, rewards, promotion, revise/replay |
-| Headquarters | Character, rank, contract board, parts workshop, current rocket and flight log |
+| Screen       | Required interactions                                                                                                      |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Home         | Continue, start new session, career/sandbox mode, settings                                                                 |
+| Briefing     | Mission objective, client, success conditions, rewards                                                                     |
+| Assembly     | 3D inspection orbit/pan/zoom, choose abstract engine/tank/body/payload modules, live mass and thrust-to-weight calculation |
+| Preflight    | Prediction inputs, validity checks, warnings, launch/reset                                                                 |
+| Flight       | 3D vehicle, camera switching, pause/resume, time scale, live altitude/velocity/acceleration/mass telemetry, abort          |
+| Debrief      | Result and reason, prediction vs. measured result, plots, rewards, promotion, revise/replay                                |
+| Headquarters | Character, rank, contract board, parts workshop, current rocket and flight log                                             |
 
 ### MVP exclusions
 
@@ -91,17 +93,17 @@ No full planetary sandbox, multiplayer, real-time NASA feeds, procedural solar s
 
 ## 5. Recommended stack
 
-| Layer | Technology |
-|---|---|
-| UI | React, TypeScript (strict), semantic HTML, CSS |
-| Build | Vite |
-| 3D | Three.js + React Three Fiber; Drei helpers where useful |
-| State | Zustand or equivalent small typed store |
-| Physics | Pure TypeScript deterministic simulation, independent of renderer |
-| Graphs | Recharts or lightweight Canvas plots |
-| Persistence | IndexedDB, versioned JSON schemas |
-| Tests | Vitest, Testing Library, Playwright |
-| Hosting | Static Vercel build; local dev without cloud dependencies |
+| Layer       | Technology                                                        |
+| ----------- | ----------------------------------------------------------------- |
+| UI          | React, TypeScript (strict), semantic HTML, CSS                    |
+| Build       | Vite                                                              |
+| 3D          | Three.js + React Three Fiber; Drei helpers where useful           |
+| State       | Zustand or equivalent small typed store                           |
+| Physics     | Pure TypeScript deterministic simulation, independent of renderer |
+| Graphs      | Recharts or lightweight Canvas plots                              |
+| Persistence | IndexedDB, versioned JSON schemas                                 |
+| Tests       | Vitest, Testing Library, Playwright                               |
+| Hosting     | Static Vercel build; local dev without cloud dependencies         |
 
 Use the repository's package manager and lockfile. Pin compatible versions when initializing. Avoid installing overlapping libraries. Prefer procedural geometry and authored reusable materials for the first prototype; later import optimized original glTF/GLB art.
 
@@ -146,6 +148,7 @@ Use SI units internally: kg, m, s, N, m/s and m/s². Convert only at presentatio
 Covers Newton's laws, force balance, mass, gravity and acceleration.
 
 Use a clearly documented, abstract model:
+
 - Total mass is the sum of the virtual components and remaining simulated fuel.
 - Weight is W = m × g.
 - Thrust-to-weight ratio is T / W.
@@ -158,6 +161,7 @@ Use a clearly documented, abstract model:
 - Distinguish instantaneous acceleration from velocity and altitude; crossing the altitude target is not automatically orbital insertion.
 
 Example analytical regression fixture (constant mass, constant thrust, no drag):
+
 - m = 20,000 kg; T = 300,000 N; g = 9.81 m/s².
 - T/W ≈ 1.529; airborne acceleration = 5.19 m/s².
 - Starting from rest, at t = 10 s, v ≈ 51.9 m/s and h ≈ 259.5 m.
@@ -189,7 +193,7 @@ Later missions may introduce lunar and planetary environments, using documented 
 ### Types and interfaces (illustrative)
 
 ```ts
-type Phase = 'pad' | 'flight' | 'landed' | 'aborted' | 'complete';
+type Phase = "pad" | "flight" | "landed" | "aborted" | "complete";
 
 interface FlightSnapshot {
   timeS: number;
@@ -217,6 +221,7 @@ A visual modular editor with snap points, compatibility checks and an inspectabl
 Component categories: nose/body, payload, abstract propulsion module, simulated resource tank and structural modules. Each component has an ID, display name, fictional label, mass, compatibility tags, cost/research points, visual variant and a short description. Abstract propulsion modules expose simulated force values.
 
 Requirements:
+
 - Recompute total mass and validity from the actual selected configuration.
 - Changes immediately update the 3D assembly and preflight estimates.
 - Catalog version is recorded in saves; invalid stored selections are safely migrated or explained.
@@ -228,13 +233,13 @@ Requirements:
 
 Contracts come from named characters at the fictional Meridian Flight Agency and open in story order. Each has measurable objectives and may require particular parts.
 
-| Chapter | Contracts | What the player masters | Release |
-|---|---|---|---|
-| 1 Test stand to Director | Static Fire, First Flight, Heavy Eyes, Gentle Hands, Sprint, The Director's Flight | Thrust, weight, mass and acceleration trade-offs | MVP |
-| 2 Flight profile | Fuel burn, engine cutoff, drag and descent | Changing mass, coasting, terminal speed | Next |
-| 3 Edge of Space | High-altitude flights | Thin atmosphere and efficiency | 2 |
-| 4 First Orbit, Earth Observer | Reach orbit and run a satellite job | Orbital speed and period | 3 |
-| 5 Lunar Explorer, Planetary Research | Missions beyond Earth | Other gravity fields and planning | 4 |
+| Chapter                              | Contracts                                                                          | What the player masters                          | Release |
+| ------------------------------------ | ---------------------------------------------------------------------------------- | ------------------------------------------------ | ------- |
+| 1 Test stand to Director             | Static Fire, First Flight, Heavy Eyes, Gentle Hands, Sprint, The Director's Flight | Thrust, weight, mass and acceleration trade-offs | MVP     |
+| 2 Flight profile                     | Fuel burn, engine cutoff, drag and descent                                         | Changing mass, coasting, terminal speed          | Built   |
+| 3 Edge of Space                      | High-altitude flights                                                              | Thin atmosphere and efficiency                   | 2       |
+| 4 First Orbit, Earth Observer        | Reach orbit and run a satellite job                                                | Orbital speed and period                         | 3       |
+| 5 Lunar Explorer, Planetary Research | Missions beyond Earth                                                              | Other gravity fields and planning                | 4       |
 
 Difficulty comes from tighter objectives, required parts and budgets. Do not gate play behind explanations or quizzes.
 
@@ -243,6 +248,7 @@ Difficulty comes from tighter objectives, required parts and budgets. Do not gat
 Before launch the player calls the altitude the rocket will reach. The first call on an untried mass and thrust earns a one-time bonus per contract when it lands within tolerance. Mission success never depends on the call.
 
 Debrief must show:
+
 1. Outcome and the physical reason, using the real numbers.
 2. Each objective, the measured value and whether it was met.
 3. The player's call, the result and the miss with units. The result may be zero, so percentages must handle a zero denominator.
@@ -282,6 +288,7 @@ Follow the visual identity in `docs/identity/README.md`: a daylight working char
 ## 12. Performance and reliability
 
 Objectives, not claims of guaranteed device performance:
+
 - Target 60 FPS desktop at quality preset; a usable 30 FPS low-quality mode on representative lower-end mobile devices.
 - Keep physics outcomes invariant under rendering performance and quality changes.
 - Reuse geometry/materials, instance repeated objects, bound particles and dispose GPU resources on unmount.
@@ -293,21 +300,22 @@ Objectives, not claims of guaranteed device performance:
 
 ## 13. Development milestones and exit gates
 
-| Phase | Deliverables | Exit gate |
-|---|---|---|
-| 0 Foundation | Repo audit, strict TS, routes, domain model, testing, docs | Clean build and automated test run |
-| 1 Physics | Fixed-step vertical simulation, events, fixtures | Analytical examples, ground contact, pause/reset and determinism pass |
-| 2 Assembly | Component catalog, 3D stack, compatibility, live totals | Keyboard and touch-compatible design workflow; totals verified |
-| 3 Flight | 3D launch, independent clock, camera and telemetry | No scripted success; actual simulator drives visuals and outcome |
-| 4 Debrief/MVP | Character, contracts, prediction, debrief, ranks, workshop, save/retry | A career runs end to end, including failure, retry and reload |
-| 5 Polish | Performance, accessibility, responsive UI, original assets | Device checks and no blocking defects |
-| 6 Expansion | Chapter 2: fuel burn, cutoff, drag, descent | New physics matches analytic checks and contracts are winnable |
-| 7 Orbits | Two-body integrator, orbit scenarios, camera scale | Analytic tests and energy-drift bounds documented |
-| 8 Campaign | Additional chapters, characters and career events | Content review, integration regression suite |
+| Phase         | Deliverables                                                           | Exit gate                                                             |
+| ------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| 0 Foundation  | Repo audit, strict TS, routes, domain model, testing, docs             | Clean build and automated test run                                    |
+| 1 Physics     | Fixed-step vertical simulation, events, fixtures                       | Analytical examples, ground contact, pause/reset and determinism pass |
+| 2 Assembly    | Component catalog, 3D stack, compatibility, live totals                | Keyboard and touch-compatible design workflow; totals verified        |
+| 3 Flight      | 3D launch, independent clock, camera and telemetry                     | No scripted success; actual simulator drives visuals and outcome      |
+| 4 Debrief/MVP | Character, contracts, prediction, debrief, ranks, workshop, save/retry | A career runs end to end, including failure, retry and reload         |
+| 5 Polish      | Performance, accessibility, responsive UI, original assets             | Device checks and no blocking defects                                 |
+| 6 Expansion   | Chapter 2: fuel burn, cutoff, drag, descent                            | New physics matches analytic checks and contracts are winnable        |
+| 7 Orbits      | Two-body integrator, orbit scenarios, camera scale                     | Analytic tests and energy-drift bounds documented                     |
+| 8 Campaign    | Additional chapters, characters and career events                      | Content review, integration regression suite                          |
 
 ## 14. Test matrix
 
 ### Unit tests
+
 - Mass sum and component compatibility.
 - Unit conversions and zero/invalid input handling.
 - Ideal analytical flight fixture.
@@ -319,6 +327,7 @@ Objectives, not claims of guaranteed device performance:
 - Mission predicates, prerequisites and unlocks.
 
 ### Integration / browser tests
+
 - New game → mission briefing → assembly → prediction → launch → debrief.
 - Invalid configuration blocks launch with explanation.
 - Underpowered attempt → revise → successful attempt.
@@ -329,6 +338,7 @@ Objectives, not claims of guaranteed device performance:
 - No unexpected console errors or broken controls.
 
 ### Scientific review
+
 Document every model, assumptions, units, validity domain, numerical tolerances, sources and known departures from reality. Keep accuracy claims proportionate to verified models.
 
 ## 15. Definition of done for every change

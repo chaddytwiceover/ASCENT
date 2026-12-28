@@ -734,3 +734,50 @@ blockquote {
     font-size: 16px;
   }
 }
+/* Planned engine stop, in ink, since only the altitude call is the player's mark. */
+.cutoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-weight: 700;
+}
+.cutoff small {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+}
+.cutoff .call {
+  margin: 0;
+  color: var(--ink);
+  font-size: 20px;
+}
+.cutoff input {
+  width: 128px;
+  min-height: 52px;
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  font-size: 24px;
+}
+.acts button svg {
+  flex: none;
+}
+@media (max-width: 839px) and (min-height: 480px) {
+  .plates .scale {
+    top: 196px;
+  }
+  .acts button {
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 4px;
+    font-size: 15px;
+    line-height: 1.1;
+  }
+}
+@media (max-height: 479px) and (min-width: 600px) {
+  .acts button {
+    min-height: 60px;
+    font-size: 15px;
+  }
+}

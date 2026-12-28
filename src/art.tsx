@@ -383,10 +383,13 @@ export function AltitudeBand({
   now,
   call,
   goal,
+  limit,
 }: {
   now: number;
   call: number;
   goal: number;
+  /** A goal that is a ceiling. */
+  limit?: boolean;
 }) {
   const step = blockStep(Math.max(call, goal, 40));
   const top = step * 5;
@@ -429,7 +432,7 @@ export function AltitudeBand({
       )}
       {apart && Math.abs(y(goal) - y(now)) > 22 && (
         <text x="46" y={y(goal) + 6}>
-          {goal} goal
+          {goal} {limit ? "limit" : "goal"}
         </text>
       )}
       <rect x="-8" y={y(call) - 4} width="150" height="8" fill="var(--call)" />
@@ -448,50 +451,53 @@ export function AltitudeBand({
 /** The debrief picture: what you called against what flew. */
 export function CallChart({
   call,
-  a,
-  t,
+  path,
+  stop,
   goal,
   most,
 }: {
   call: number;
-  a: number;
-  t: number;
+  /** Altitude samples of the whole flight. */
+  path: readonly { t: number; h: number }[];
+  /** When the engine stopped, if it burned. */
+  stop?: number;
   goal?: number;
   /** The goal is a ceiling, not a floor. */
   most?: boolean;
 }) {
-  const h = (a * t * t) / 2;
-  const step = blockStep(Math.max(call, h, goal ?? 0));
+  const end = Math.max(1, path.at(-1)?.t ?? 1);
+  const top = path.reduce((best, p) => (p.h > best.h ? p : best), {
+    t: 0,
+    h: 0,
+  });
+  const h = top.h;
+  const step = blockStep(Math.max(call, h, goal ?? 0, 10));
   const W = 640,
     H = 440,
-    L = 66,
+    L = 76,
     R = 16,
     T = 16,
     B = 42;
-  const x = (s: number) => L + (s * (W - L - R)) / 10;
+  const x = (s: number) => L + (s * (W - L - R)) / end;
   const y = (m: number) =>
     H - B - (Math.min(m, step * 5) * (H - T - B)) / (step * 5);
-  const line = Array.from({ length: 51 }, (_, i) => {
-    const s = (t * i) / 50;
-    return `${x(s).toFixed(1)},${y((a * s * s) / 2).toFixed(1)}`;
-  }).join(" ");
-  // The flown label sits left of the end point, clear of the other two lines.
+  // At most about 300 points, whatever the flight's length.
+  const every = Math.max(1, Math.ceil(path.length / 300));
+  const line = path
+    .filter((_, i) => i % every === 0 || i === path.length - 1)
+    .map((p) => `${x(p.t).toFixed(1)},${y(p.h).toFixed(1)}`)
+    .join(" ");
+  const ticks = [0, end / 2, end].map((s) => Math.round(s));
+  // The peak label goes below the peak unless a line is in the way.
   const taken = [y(call), goal === undefined ? -99 : y(goal)];
-  const spot = [0, 26, 52, 78, -26, -52].find((d) => {
-    const at = y(h) + d;
-    return (
-      at > T + 16 && at < H - B - 4 && taken.every((n) => Math.abs(n - at) > 26)
-    );
-  });
-  const labelY = y(h) + (spot ?? 60);
-  const labelM = Math.max(0, ((H - B - labelY) * step * 5) / (H - T - B));
-  const curveX = x(a ? Math.min(t, Math.sqrt((2 * labelM) / a)) : 5);
+  const below = taken.every((n) => Math.abs(n - (y(h) + 30)) > 26);
+  const right = x(top.t) > W / 2;
   return (
     <svg
       className="call-chart"
       viewBox={`0 0 ${W} ${H}`}
       role="img"
-      aria-label={`Altitude over ten seconds. You called ${+call.toFixed(1)} metres and the rocket reached ${h.toFixed(1)} metres.`}
+      aria-label={`Altitude over the whole flight. You called ${+call.toFixed(1)} metres and the rocket peaked at ${h.toFixed(1)} metres.`}
     >
       {[0, 1, 2, 3, 4].map((i) => (
         <rect
@@ -506,19 +512,38 @@ export function CallChart({
       ))}
       {[0, 1, 2, 3, 4, 5].map((i) => (
         <text key={i} x={L - 8} y={y(i * step) + 6} textAnchor="end">
-          {i * step}
+          {(i * step).toLocaleString("en")}
         </text>
       ))}
-      {[0, 5, 10].map((s) => (
+      {ticks.map((s, i) => (
         <text
-          key={s}
+          key={i}
           x={x(s)}
           y={H - 10}
-          textAnchor={s === 10 ? "end" : "middle"}
+          textAnchor={i === 2 ? "end" : i ? "middle" : "start"}
         >
           {s} s
         </text>
       ))}
+      {stop !== undefined && stop > 0 && (
+        <>
+          <path
+            d={`M${x(stop)} ${T}V${H - B}`}
+            stroke="var(--muted)"
+            strokeWidth="2"
+            strokeDasharray="3 5"
+          />
+          <text
+            className="dim"
+            x={x(stop) + 8}
+            y={T + 18}
+            textAnchor={x(stop) > W - 160 ? "end" : "start"}
+            dx={x(stop) > W - 160 ? -16 : 0}
+          >
+            Engine off {stop.toFixed(1)} s
+          </text>
+        </>
+      )}
       {!!goal && (
         <>
           <path
@@ -527,8 +552,12 @@ export function CallChart({
             strokeWidth="2"
             strokeDasharray="8 6"
           />
-          <text x={L + 10} y={y(goal) + (y(goal) < y(call) ? -8 : 20)}>
-            {most ? "Limit" : "Goal"} {goal} m
+          <text
+            x={W - R - 10}
+            y={y(goal) + (y(goal) < y(call) ? -8 : 20)}
+            textAnchor="end"
+          >
+            {most ? "Limit" : "Goal"} {goal.toLocaleString("en")} m
           </text>
         </>
       )}
@@ -545,10 +574,10 @@ export function CallChart({
           y(call) + (y(call) < T + 24 || (goal && y(goal) < y(call)) ? 24 : -10)
         }
       >
-        Your call {+call.toFixed(1)} m
+        Your call {(+call.toFixed(1)).toLocaleString("en")} m
       </text>
       <circle
-        cx={x(t)}
+        cx={x(top.t)}
         cy={y(h)}
         r="8"
         fill="var(--ink)"
@@ -557,11 +586,11 @@ export function CallChart({
       />
       <text
         className="flown"
-        x={Math.max(L + 200, Math.min(curveX, x(t)) - 22)}
-        y={a ? labelY : y(0) - 14}
-        textAnchor="end"
+        x={right ? x(top.t) - 16 : Math.max(x(top.t) + 16, L + 250)}
+        y={h > 0 ? y(h) + (below ? 34 : -16) : y(0) - 14}
+        textAnchor={right ? "end" : "start"}
       >
-        Flown {h.toFixed(1)} m
+        Peak {h.toFixed(1)} m
       </text>
     </svg>
   );
