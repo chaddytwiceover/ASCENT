@@ -13,7 +13,7 @@ for (const mobile of [false, true])
         await page.addInitScript(() => {
           HTMLCanvasElement.prototype.getContext = () => null;
         });
-      await page.goto("/");
+      await page.goto("/#sandbox");
       const open = page.getByRole("button", { name: "Assemble vehicle" });
       if (mobile) await open.tap();
       else await open.press("Enter");
@@ -26,16 +26,21 @@ for (const mobile of [false, true])
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
       if (!mobile) {
-        await page.locator("canvas").press("Shift+ArrowLeft");
+        await dialog.locator("canvas").press("Shift+ArrowLeft");
         await page.getByLabel("Zoom in").click();
         await page.getByLabel("Reset view").click();
       }
-      const frame = page.getByLabel("Structure", { exact: true });
-      if (mobile) await frame.selectOption("s2");
-      else await frame.press("ArrowDown");
+      const press = async (name: string) => {
+        const button = page.getByRole("button", { name });
+        if (mobile) await button.tap();
+        else await button.press("Enter");
+      };
+      await press("Structure: Vector frame");
+      await press("Fit Lite frame");
       const use = page.getByText("Use design");
       await expect(use).toBeDisabled();
-      await page.getByLabel("Engine", { exact: true }).selectOption("e2");
+      await press("Engine: Pulse 300");
+      await press("Fit Pulse 150");
       await expect(
         dialog.getByText("18,000 kg", { exact: true }),
       ).toBeVisible();

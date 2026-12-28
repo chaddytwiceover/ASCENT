@@ -12,6 +12,7 @@ export class Flight {
   private state: Status = "Ready";
   private points: Snapshot[] = [];
   private current: Snapshot;
+  private previous: Snapshot;
   get status() {
     return this.state;
   }
@@ -24,6 +25,13 @@ export class Flight {
   get lag() {
     return this.debt >= 1;
   }
+  /** Altitude for drawing only: blends the last two steps by the unspent time. */
+  get renderHeight() {
+    if (this.state !== "Running" && this.state !== "Paused")
+      return this.current.h;
+    const { h } = this.previous;
+    return h + (this.current.h - h) * Math.min(1, this.debt);
+  }
   constructor(
     readonly scenario: Scenario,
     private readonly hz = 120,
@@ -31,13 +39,13 @@ export class Flight {
     validate(scenario.mass, scenario.thrust);
     if (!Number.isInteger(hz) || hz < 10 || hz > 1200 || hz % 10)
       throw Error("Use a multiple of 10 Hz from 10 to 1200.");
-    this.current = sample(0, 0, 0, forces(scenario).a);
+    this.current = this.previous = sample(0, 0, 0, forces(scenario).a);
     this.points.push(this.current);
   }
   reset() {
     this.ticks = this.debt = 0;
     this.state = "Ready";
-    this.current = this.points[0];
+    this.current = this.previous = this.points[0];
     this.points = [this.current];
   }
   start() {
@@ -65,6 +73,7 @@ export class Flight {
     for (let i = 0; i < count; i++) {
       const { h, v, a } = this.current,
         dt = 1 / this.hz;
+      this.previous = this.current;
       try {
         this.current = sample(
           ++this.ticks * dt,
@@ -85,4 +94,13 @@ export class Flight {
       }
     }
   }
+}
+/** Rebuilds an interrupted flight, paused at the moment it was left. */
+export function restoreFlight(scenario: Scenario, seconds: number) {
+  const flight = new Flight(scenario);
+  flight.start();
+  flight.advance(seconds);
+  while (flight.lag) flight.advance(0);
+  flight.pause();
+  return flight;
 }

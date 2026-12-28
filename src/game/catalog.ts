@@ -81,6 +81,15 @@ export const catalog = {
       "#ef8a36",
       "More stored mass reduces acceleration in this constant-mass test.",
     ),
+    part(
+      "t3",
+      "Frost cell",
+      7000,
+      24,
+      2.6,
+      "#9fd3e6",
+      "Carrying 4,000 kg less than the Glacier cell raises acceleration.",
+    ),
   ],
   Structure: [
     part(
@@ -102,6 +111,16 @@ export const catalog = {
       "#8e9fa9",
       "This lighter frame accepts only the compact engine.",
       "Compact",
+    ),
+    part(
+      "s3",
+      "Halo frame",
+      1200,
+      20,
+      0.9,
+      "#c9a85c",
+      "A light frame that still accepts both module classes.",
+      "Dual",
     ),
   ],
   Engine: [
@@ -127,6 +146,17 @@ export const catalog = {
       "Compact",
       150000,
     ),
+    part(
+      "e3",
+      "Pulse 450",
+      5500,
+      35,
+      1.6,
+      "#5a2f3f",
+      "Extra force costs 1,500 kg more than Pulse 300. Check the net gain.",
+      "Standard",
+      450000,
+    ),
   ],
 };
 export type Design = Record<Slot, string>;
@@ -146,7 +176,7 @@ export function assemble(design: Design) {
   const [, , , frame, engine] = parts;
   const issue =
     frame.tag !== "Dual" && frame.tag !== engine.tag
-      ? "Lite frame needs Pulse 150. Choose Vector frame to use Pulse 300."
+      ? `${frame.name} only takes compact engines. Choose a dual frame for ${engine.name}.`
       : "";
   const scenario = validate(
     parts.reduce((sum, p) => sum + p.mass, 0),

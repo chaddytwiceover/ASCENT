@@ -62,3 +62,32 @@ it("rejects invalid inputs", () => {
     expect(() => validate(m, t)).toThrow();
   expect(() => sample(1, NaN, 1, 1)).toThrow();
 });
+
+it("interpolates only the drawn altitude between physics steps", () => {
+  const flight = new Flight(validate(20000, 300000), 10);
+  flight.start();
+  flight.advance(0.25);
+  const { h } = flight.snapshot;
+  const before = 0.5 * 5.19 * 0.1 ** 2;
+  expect(flight.snapshot.t).toBeCloseTo(0.2, 9);
+  expect(flight.renderHeight).toBeCloseTo((before + h) / 2, 9);
+  flight.pause();
+  const held = flight.renderHeight;
+  flight.advance(1);
+  expect(flight.renderHeight).toBe(held);
+  flight.abort();
+  expect(flight.renderHeight).toBe(h);
+  flight.reset();
+  expect(flight.renderHeight).toBe(0);
+});
+it("draws underpowered and completed runs at the simulated altitude", () => {
+  const grounded = new Flight(validate(20000, 150000));
+  grounded.start();
+  grounded.advance(1);
+  expect(grounded.renderHeight).toBe(0);
+  const flight = new Flight(validate(20000, 300000));
+  flight.start();
+  while (flight.status === "Running") flight.advance(0.7);
+  expect(flight.renderHeight).toBe(flight.snapshot.h);
+  expect(flight.renderHeight).toBeCloseTo(259.5, 6);
+});

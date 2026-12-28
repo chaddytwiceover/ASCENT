@@ -11,8 +11,9 @@
     "smoke": "playwright test"
   },
   "dependencies": {
-    "@fontsource/barlow-condensed": "6.0.0",
-    "@fontsource/ibm-plex-mono": "6.0.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
+    "@fontsource-variable/special-gothic": "6.0.0",
+    "@fontsource/b612-mono": "6.0.0",
     "@types/three": "0.188.0",
     "lucide-react": "1.96.0",
     "react": "19.3.1",

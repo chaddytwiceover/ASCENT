@@ -11,7 +11,7 @@ for (const width of [1440, 820, 390, 320])
     page.on("console", (m) => {
       if (m.type() === "error") errors.push(m.text());
     });
-    await page.goto("/");
+    await page.goto("/#sandbox");
     const start = page.getByText("Start simulation");
     await expect(start).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
@@ -22,6 +22,12 @@ for (const width of [1440, 820, 390, 320])
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(width);
+    // The camera bar must fit inside the clipped launch window.
+    const edge = async (selector: string) => {
+      const box = (await page.locator(selector).boundingBox())!;
+      return box.x + box.width;
+    };
+    expect(await edge(".cam")).toBeLessThanOrEqual(await edge(".window"));
     await page.getByLabel("Simulation speed").selectOption("5");
     if (width < 1000) await start.tap();
     else await start.press("Enter");

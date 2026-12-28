@@ -10,8 +10,16 @@ For each dt = 1/120 s, update h by v dt + a dt²/2 using the previous v, then ad
 
 Check h = at²/2 and v = at within absolute error 0.000001 in SI units. For 20,000 kg and 300,000 N, W = 196,200 N, T/W ≈ 1.529, a = 5.19 m/s². At 10 s expect 259.5 m and 51.9 m/s. Both 150,000 N and 196,200 N give zero displacement.
 
-This short near-surface exercise ignores drag, changing gravity, mass loss, shutdown and lateral motion. Extreme inputs can exceed its physical validity. The picture uses a compressed tracking camera and reduced-motion mode holds the scene stationary. Use numeric outputs for comparisons. These are simulated values. Independent educator review remains necessary before classroom use.
+This short near-surface exercise ignores drag, changing gravity, mass loss, shutdown and lateral motion. Extreme inputs can exceed its physical validity. The 3D view places the vehicle at the simulated altitude with 1 scene unit per metre, and a virtual ruler marks every 10 m up to 700 m. Between physics steps it blends the previous and current altitude, so the drawing trails the newest state by at most one step. Telemetry never uses the blended value. The 2D schematic compresses altitude and stays still in reduced-motion mode. Use numeric outputs for comparisons. These are simulated values.
 
 ## Assembly inputs
 
-Catalog v1 uses fictional masses and forces. Add the body, payload, tank including load, structural frame and engine masses once each. Use the engine's listed thrust. The default stack weighs 196,200 N from (1,800 + 1,200 + 11,000 + 2,000 + 4,000) kg × 9.81 m/s². The Lite frame accepts compact modules only, while the Vector frame accepts both classes. This is a fictional compatibility rule. Research points are illustrative costs without a spending limit. Geometry, materials and camera position have no effect on the calculation.
+The catalog uses fictional masses and forces. Add the body, payload, tank including load, structural frame and engine masses once each. Use the engine's listed thrust. The default stack weighs 196,200 N from (1,800 + 1,200 + 11,000 + 2,000 + 4,000) kg × 9.81 m/s². The Lite frame accepts compact modules only, while the Vector and Halo frames accept both classes. This is a fictional compatibility rule. Research points are a career currency. Character perks change prices and prediction tolerance, never a force, mass or result. Geometry, materials and camera position have no effect on the calculation.
+
+## Engine variation and test firings
+
+Contract flights replace the label thrust T with a real thrust T(1 + u), where u is uniform between −0.03 and 0.03. It is drawn from the career seed, contract, engine and unit number, so it never changes on reload. The flight equations are unchanged. The sandbox uses label values.
+
+A test firing gives one thrust reading per full second. Each reading has a random error with a standard deviation of 2.5% of the real thrust. The estimate is the mean of n readings, quoted as ± 2 × 2.5% / √n of that mean, about a 95% interval. While that is no tighter than the label's ±3%, the label is shown instead. A completed flight reveals the thrust exactly.
+
+Pump heat is a fictional index, where 100% is damage. It starts at 60% and climbs steadily. One firing in four also runs away after 3 to 15 seconds. The shutdown limit acts 0.5 s after a reading crosses it, so a loose limit can be too late. A damaged engine is replaced by a new unit with its own thrust, and the old readings are discarded. The numbers are chosen for play, not taken from a real engine.
