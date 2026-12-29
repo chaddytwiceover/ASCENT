@@ -18,8 +18,24 @@ function part(
   lesson: string,
   tag = "Universal",
   thrust = 0,
+  propellant = 0,
+  burnRate = 0,
+  dragArea = 0,
 ) {
-  return { id, name, mass, cost, height, color, lesson, tag, thrust };
+  return {
+    id,
+    name,
+    mass,
+    cost,
+    height,
+    color,
+    lesson,
+    tag,
+    thrust,
+    propellant,
+    burnRate,
+    dragArea,
+  };
 }
 export const catalog = {
   Body: [
@@ -31,6 +47,11 @@ export const catalog = {
       1.65,
       "#ffffff",
       "A light shell reduces the weight the engine must overcome.",
+      "Universal",
+      0,
+      0,
+      0,
+      2,
     ),
     part(
       "b2",
@@ -39,7 +60,12 @@ export const catalog = {
       8,
       2,
       "#51769a",
-      "A taller shell adds mass without changing thrust.",
+      "A taller, streamlined shell adds mass but cuts aerodynamic drag.",
+      "Universal",
+      0,
+      0,
+      0,
+      0.75,
     ),
   ],
   Payload: [
@@ -70,7 +96,10 @@ export const catalog = {
       14,
       3.4,
       "#e0edf3",
-      "The tank includes a fixed simulated resource load.",
+      "Carries 7,000 kg of burnable propellant inside an 11,000 kg wet tank.",
+      "Universal",
+      0,
+      7000,
     ),
     part(
       "t2",
@@ -79,7 +108,10 @@ export const catalog = {
       20,
       4,
       "#ef8a36",
-      "More stored mass reduces acceleration in this constant-mass test.",
+      "Carries 11,000 kg of propellant, adding liftoff mass for longer burns.",
+      "Universal",
+      0,
+      11000,
     ),
     part(
       "t3",
@@ -88,7 +120,10 @@ export const catalog = {
       24,
       2.6,
       "#9fd3e6",
-      "Carrying 4,000 kg less than the Glacier cell raises acceleration.",
+      "A compact 7,000 kg tank holding 4,500 kg of propellant.",
+      "Universal",
+      0,
+      4500,
     ),
   ],
   Structure: [
@@ -131,9 +166,11 @@ export const catalog = {
       19,
       1.35,
       "#26364b",
-      "Provides a constant virtual force of 300,000 N.",
+      "Provides 300,000 N of thrust at 400 kg/s propellant flow.",
       "Standard",
       300000,
+      0,
+      400,
     ),
     part(
       "e2",
@@ -142,9 +179,11 @@ export const catalog = {
       10,
       1,
       "#676f79",
-      "With less force, check whether thrust still exceeds weight.",
+      "Provides 150,000 N of thrust at 200 kg/s propellant flow.",
       "Compact",
       150000,
+      0,
+      200,
     ),
     part(
       "e3",
@@ -153,9 +192,11 @@ export const catalog = {
       35,
       1.6,
       "#5a2f3f",
-      "Extra force costs 1,500 kg more than Pulse 300. Check the net gain.",
+      "Provides 450,000 N of thrust at 600 kg/s propellant flow.",
       "Standard",
       450000,
+      0,
+      600,
     ),
   ],
 };
@@ -173,7 +214,7 @@ export function assemble(design: Design) {
     if (!selected) throw Error("Unknown " + slot + " selection");
     return selected;
   });
-  const [, , , frame, engine] = parts;
+  const [body, , tank, frame, engine] = parts;
   const issue =
     frame.tag !== "Dual" && frame.tag !== engine.tag
       ? `${frame.name} only takes compact engines. Choose a dual frame for ${engine.name}.`
@@ -186,6 +227,9 @@ export function assemble(design: Design) {
     parts,
     issue,
     scenario,
+    propellant: tank.propellant,
+    burnRate: engine.burnRate,
+    dragArea: body.dragArea,
     ...forces(scenario),
     cost: parts.reduce((sum, p) => sum + p.cost, 0),
   };

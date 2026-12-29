@@ -1,3 +1,10 @@
+import {
+  ascentContract,
+  ascentCutoffOptions,
+  ascentMinApogee,
+  defaultAscentCutoff,
+  simulateAscent,
+} from "./game/ascent";
 import { validate } from "./game/domain";
 import {
   cutoffOptions,
@@ -18,6 +25,7 @@ import {
   doubtful,
   firingsLeft,
   flightScenario,
+  flightVehicle,
   knownThrust,
   lookup,
   standing,
@@ -71,11 +79,13 @@ export function Mission({
   finish: (flight: Flight, predicted: number) => Report;
 }) {
   const observing = contract.id === observationContract;
+  const ascending = contract.id === ascentContract;
   const [unfinished] = useState(loadFlight);
   const restart =
-    observing &&
-    unfinished?.contract === contract.id &&
-    !unfinished.observation;
+    (observing &&
+      unfinished?.contract === contract.id &&
+      !unfinished.observation) ||
+    (ascending && unfinished?.contract === contract.id && !unfinished.ascent);
   const [left] = useState(() => {
     const found = unfinished;
     if (restart) return null;
@@ -94,10 +104,24 @@ export function Mission({
           flightScenario(career, contract),
           left.t,
           left.observation,
+          left.ascent
+            ? {
+                vehicle: flightVehicle(career, contract),
+                plan: {
+                  plannedCutoff: left.ascent.plannedCutoff,
+                  ...(left.ascent.manualTick === undefined
+                    ? {}
+                    : { manualTick: left.ascent.manualTick }),
+                },
+              }
+            : undefined,
         ),
     );
   const [planned, plan] = useState(
     left?.observation?.plannedCutoff ?? defaultCutoff,
+  );
+  const [ascentPlanned, planAscent] = useState<number | null>(
+    left?.ascent ? left.ascent.plannedCutoff : defaultAscentCutoff,
   );
   useEffect(() => {
     if (restart) saveFlight(null);
@@ -113,14 +137,15 @@ export function Mission({
   const mara = useRef<HTMLDialogElement>(null);
   const main = useRef<HTMLButtonElement>(null);
   const settled = useRef<Flight | null>(null);
-  const parts = useMemo(() => assemble(career.design).parts, [career.design]);
+  const built = useMemo(() => assemble(career.design), [career.design]);
+  const parts = built.parts;
   const { rank } = standing(career);
   const problems = blockers(career, contract);
   const counting = count !== null;
   const called =
     call.trim() !== "" && Number.isFinite(Number(call)) && Number(call) >= 0;
   const known = knownThrust(career, contract);
-  const { mass } = assemble(career.design).scenario;
+  const { mass } = built.scenario;
   const comparison = useMemo(
     () =>
       observing
@@ -136,7 +161,45 @@ export function Mission({
         : [],
     [observing, known.thrust, known.error, mass, planned],
   );
+  const ascentComparison = useMemo(
+    () =>
+      ascending
+        ? [known.thrust - known.error, known.thrust + known.error].map(
+            (thrust) => {
+              const sim = simulateAscent(
+                {
+                  mass,
+                  thrust: Math.max(0, thrust),
+                  propellant: built.propellant,
+                  burnRate: built.burnRate,
+                  dragArea: built.dragArea,
+                },
+                { plannedCutoff: ascentPlanned },
+              );
+              return {
+                apogee: sim.report.apogee,
+                peakSpeed: sim.report.peakSpeed,
+                touchdown: sim.endTime,
+                peakDrag: sim.report.peakDrag / 1000,
+                fuelLeft: sim.report.fuelLeft,
+              };
+            },
+          )
+        : [],
+    [
+      ascending,
+      known.thrust,
+      known.error,
+      mass,
+      built.propellant,
+      built.burnRate,
+      built.dragArea,
+      ascentPlanned,
+    ],
+  );
   const observation = flight?.observation;
+  const ascent = flight?.ascent;
+  const ascentTel = flight?.ascentTelemetry;
   const running = status === "Running";
   const ended = !!status && ["Complete", "Aborted", "Fault"].includes(status);
   useEffect(() => {
@@ -162,12 +225,14 @@ export function Mission({
       tick(null);
       if (live) {
         const plan = flight.observationPlan;
+        const aPlan = flight.ascentPlan;
         saveFlight({
           contract: contract.id,
           call: Number(call),
           t: flight.snapshot.t,
           ...flight.scenario,
           ...(plan ? { observation: { ...plan, tick: flight.tick } } : {}),
+          ...(aPlan ? { ascent: { ...aPlan, tick: flight.tick } } : {}),
         });
       }
     }
@@ -183,6 +248,12 @@ export function Mission({
     toggle(
       flightScenario(career, contract),
       observing ? { plannedCutoff: planned } : undefined,
+      ascending
+        ? {
+            vehicle: flightVehicle(career, contract),
+            plan: { plannedCutoff: ascentPlanned },
+          }
+        : undefined,
     );
   };
   useEffect(() => {
@@ -219,13 +290,34 @@ export function Mission({
   const h = snap?.h ?? 0;
   const goal = observing
     ? observationFloor
-    : (contract.goals.find((g) => g.key === "h")?.min ?? 0);
+    : ascending
+      ? ascentMinApogee
+      : (contract.goals.find((g) => g.key === "h")?.min ?? 0);
   const line = called ? Number(call) : undefined;
   const phase =
     observation && (observation.cutoffTick === null ? "Powered" : "Coasting");
+  const ascentPhase =
+    ascentTel &&
+    (ascentTel.phase === "powered"
+      ? "Powered"
+      : ascentTel.phase === "burnout"
+        ? "Burnout"
+        : ascentTel.phase === "coasting"
+          ? "Coasting"
+          : "Landed");
   function range(key: "apogee" | "observed" | "peakLoad") {
     const low = num(comparison[0][key], 2);
     const high = num(comparison[1][key], 2);
+    return low === high ? low : low + "–" + high;
+  }
+  function ascentRange(
+    key: "apogee" | "peakSpeed" | "touchdown" | "peakDrag" | "fuelLeft",
+    digits = 1,
+  ) {
+    const a = ascentComparison[0][key];
+    const b = ascentComparison[1][key];
+    const low = num(Math.min(a, b), digits);
+    const high = num(Math.max(a, b), digits);
     return low === high ? low : low + "–" + high;
   }
   return (
@@ -256,6 +348,19 @@ export function Mission({
                     2,
                   )}{" "}
                   s
+                </small>
+              )}
+              {ascentPhase && (
+                <small>
+                  {" "}
+                  · {ascentPhase} ·{" "}
+                  {ascent?.cutoffTick != null
+                    ? `Cut at ${num(ascent.cutoffTick / flightHz, 2)} s`
+                    : ascent?.burnoutTick != null
+                      ? `Dry at ${num(ascent.burnoutTick / flightHz, 2)} s`
+                      : ascentPlanned !== null
+                        ? `Cut at ${num(ascentPlanned, 2)} s`
+                        : "Burnout"}
                 </small>
               )}
             </b>
@@ -292,6 +397,33 @@ export function Mission({
                   unit="m/s²"
                 />
               </>
+            ) : ascending ? (
+              <>
+                <Readout
+                  name="Speed"
+                  value={(snap?.v ?? 0).toFixed(1)}
+                  unit="m/s"
+                />
+                <Readout
+                  name="Apogee if cut"
+                  value={(ascentTel?.predictedApogee ?? 0).toFixed(1)}
+                  unit="m"
+                  kind="yours"
+                />
+                <Readout
+                  name="Fuel"
+                  value={(ascentTel && ascentTel.propellant > 0
+                    ? (ascentTel.fuel / ascentTel.propellant) * 100
+                    : 0
+                  ).toFixed(1)}
+                  unit="%"
+                />
+                <Readout
+                  name="Drag"
+                  value={((ascentTel?.drag ?? 0) / 1000).toFixed(1)}
+                  unit="kN"
+                />
+              </>
             ) : (
               <>
                 <Readout
@@ -321,7 +453,7 @@ export function Mission({
               <button onClick={() => tick(null)}>Hold</button>
             ) : (
               <>
-                {observing && (
+                {(observing || ascending) && (
                   <button onClick={cutoff} disabled={!flight?.canCutoff}>
                     Cut thrust
                   </button>
@@ -404,6 +536,58 @@ export function Mission({
               </dl>
             </section>
           )}
+          {ascending && (
+            <section
+              className="observation-plan"
+              aria-label="Ascent flight plan"
+            >
+              <label>
+                Planned cutoff{" "}
+                <select
+                  value={ascentPlanned === null ? "burnout" : ascentPlanned}
+                  onChange={(e) => {
+                    planAscent(
+                      e.target.value === "burnout"
+                        ? null
+                        : Number(e.target.value),
+                    );
+                    ask(false);
+                  }}
+                >
+                  {ascentCutoffOptions.map((value) => (
+                    <option
+                      key={value === null ? "burnout" : value}
+                      value={value === null ? "burnout" : value}
+                    >
+                      {value === null ? "Burnout (empty tank)" : `${value.toFixed(1)} s`}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <dl aria-label="Estimates for planned cutoff">
+                <div>
+                  <dt>Estimated apogee</dt>
+                  <dd>{ascentRange("apogee", 0)} m</dd>
+                </div>
+                <div>
+                  <dt>Estimated peak speed</dt>
+                  <dd>{ascentRange("peakSpeed", 1)} m/s</dd>
+                </div>
+                <div>
+                  <dt>Estimated touchdown</dt>
+                  <dd>{ascentRange("touchdown", 1)} s</dd>
+                </div>
+                <div>
+                  <dt>Estimated peak drag</dt>
+                  <dd>{ascentRange("peakDrag", 1)} kN</dd>
+                </div>
+                <div>
+                  <dt>Fuel left at cutoff</dt>
+                  <dd>{ascentRange("fuelLeft", 0)} kg</dd>
+                </div>
+              </dl>
+            </section>
+          )}
           <div className="pair">
             <a className="button" href="#hangar">
               <Warehouse />
@@ -436,13 +620,15 @@ export function Mission({
               }}
             >
               <label>
-                {observing
+                {observing || ascending
                   ? "Call your apogee"
                   : "Call your altitude at T+10 s"}
                 <span className="call">
                   <input
                     aria-label={
-                      observing ? "Predicted apogee" : "Predicted altitude"
+                      observing || ascending
+                        ? "Predicted apogee"
+                        : "Predicted altitude"
                     }
                     type="number"
                     inputMode="decimal"

@@ -5,6 +5,7 @@ import {
   doubtful,
   firingsLeft,
   flightScenario,
+  flightVehicle,
   knownThrust,
   test as testFire,
   buy,
@@ -23,6 +24,12 @@ import {
   type Background,
   type Career,
 } from "./career";
+import {
+  ascentContract,
+  ascentPass,
+  defaultAscentCutoff,
+  simulateAscent,
+} from "./ascent";
 import { assemble, catalog, slots, type Design } from "./catalog";
 import {
   defaultCutoff,
@@ -41,6 +48,12 @@ function fly(career: Career, i: number, abort = false) {
     flightScenario(career, c),
     flightHz,
     c.id === observationContract ? { plannedCutoff: defaultCutoff } : undefined,
+    c.id === ascentContract
+      ? {
+          vehicle: flightVehicle(career, c),
+          plan: { plannedCutoff: defaultAscentCutoff },
+        }
+      : undefined,
   );
   flight.start();
   if (abort) {
@@ -218,7 +231,22 @@ it("leaves every goal reachable at the very edge of engine variation", () => {
                   end: trajectory.end,
                 });
               })()
-            : c.goals.every((g) => {
+            : c.id === ascentContract
+              ? (() => {
+                  const built = assemble(d);
+                  const sim = simulateAscent(
+                    {
+                      mass: built.scenario.mass,
+                      thrust: built.scenario.thrust * (1 + k),
+                      propellant: built.propellant,
+                      burnRate: built.burnRate,
+                      dragArea: built.dragArea,
+                    },
+                    { plannedCutoff: defaultAscentCutoff },
+                  );
+                  return ascentPass(sim.report, sim.endTime);
+                })()
+              : c.goals.every((g) => {
                 const x = { a, v: a * 10, h: a * 50 }[g.key];
                 return x >= (g.min ?? 0) && x <= (g.max ?? Infinity);
               }))

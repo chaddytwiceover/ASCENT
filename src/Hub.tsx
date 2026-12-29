@@ -4,6 +4,12 @@ import {
   observationFloor,
   observationMinimum,
 } from "./game/observation";
+import {
+  ascentContract,
+  ascentMinApogee,
+  ascentMinSpeed,
+  ascentWindow,
+} from "./game/ascent";
 import { useState } from "react";
 import { Lock } from "lucide-react";
 import { ContractPicture, Portrait, RankBand } from "./art";
@@ -45,6 +51,22 @@ export function Terms({ contract }: { contract: Contract }) {
           <li>
             <span>Peak imager load</span>
             <b>At most {loadLimit} m/s²</b>
+          </li>
+        </>
+      )}
+      {contract.id === ascentContract && (
+        <>
+          <li>
+            <span>Apogee</span>
+            <b>At least {ascentMinApogee} m</b>
+          </li>
+          <li>
+            <span>Peak speed</span>
+            <b>At least {ascentMinSpeed} m/s</b>
+          </li>
+          <li>
+            <span>Touchdown</span>
+            <b>Within {ascentWindow} s</b>
           </li>
         </>
       )}
@@ -184,7 +206,10 @@ export function Hub({ career }: { career: Career }) {
                   <span>
                     Called <i>{num(r.predicted, 1)} m</i>
                   </span>
-                  <span>Flown {num(r.observation?.apogee ?? r.h, 1)} m</span>
+                  <span>
+                    Flown {num(r.ascent?.apogee ?? r.observation?.apogee ?? r.h, 1)}{" "}
+                    m
+                  </span>
                 </li>
               ))}
             </ul>
@@ -292,7 +317,9 @@ export function Log({
                     <Outcome is={r.outcome} />
                   </td>
                   <td className="yours">{num(r.predicted, 1)} m</td>
-                  <td>{num(r.observation?.apogee ?? r.h, 1)} m</td>
+                  <td>
+                    {num(r.ascent?.apogee ?? r.observation?.apogee ?? r.h, 1)} m
+                  </td>
                   <td>{num(r.v, 1)} m/s</td>
                   <td>{r.a > 0 ? num(r.thrust) + " N" : "Unknown"}</td>
                 </tr>

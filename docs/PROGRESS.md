@@ -87,3 +87,7 @@ Gentle Hands now scores time above the observation floor and peak imager load. P
 The new dynamics use a constant-mass burn followed by a ballistic coast. Two stack and cutoff combinations pass across the full modeled Pulse 300 thrust range. Human playtesting remains open.
 
 Verification passed for lint, type checking, the production build and 48 unit and UI tests. All 19 existing Chromium cases passed. Two new cases passed on desktop and an emulated phone, covering cutoff, interrupted-flight recovery, retry and debrief comparison.
+
+## Step B vertical slice: Sprint variable-mass ascent
+
+Sprint now uses variable-mass propellant burn, quadratic aerodynamic drag, planned or live engine cutoff, tank burnout, and descent back to the pad. Tanks carry burnable propellant inside their wet mass, engines consume fuel at fixed mass flow rates, and fairings trade mass against drag area (Arc vs Summit). Mission Control displays live fuel, drag, and exact analytical "Apogee if cut" telemetry alongside a live Cut thrust button. Preflight shows estimate ranges across the engine's thrust uncertainty, and the debrief plots the full ascent/descent curve with flight diagnostics and prior-attempt comparison. Legacy saves remain compatible and interrupted Sprint flights resume at the exact tick.

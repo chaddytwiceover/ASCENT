@@ -1,7 +1,7 @@
 import { useEffect, useReducer, useState } from "react";
 import type { Scenario } from "./game/domain";
 import { flightHz, type ObservationPlan } from "./game/observation";
-import { Flight } from "./game/flight";
+import { Flight, type AscentConfig } from "./game/flight";
 import { setEngine, unlock } from "./sound";
 
 /** Drives one flight in real time and redraws the readouts ten times a second. */
@@ -51,9 +51,14 @@ export function useRun(restored?: () => Flight | null) {
     speed,
     rate,
     /** Starts a new flight, or pauses and resumes the current one. */
-    toggle(scenario: Scenario, observation?: ObservationPlan) {
+    toggle(
+      scenario: Scenario,
+      observation?: ObservationPlan,
+      ascent?: AscentConfig,
+    ) {
       unlock();
-      const next = flight ?? new Flight(scenario, flightHz, observation);
+      const next =
+        flight ?? new Flight(scenario, flightHz, observation, ascent);
       if (running) next.pause();
       else next.start();
       select(next);

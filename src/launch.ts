@@ -17,7 +17,7 @@ type Frame = {
   call?: number;
 };
 const deck = 1.2;
-const rulerTop = 700;
+const rulerTop = 1500;
 const horizon = 0xd5e9df;
 const padAngle = 0.32;
 
@@ -55,7 +55,7 @@ function ruler() {
   const mast = box(0.18, rulerTop, 0.18, "#f7faf8");
   mast.position.y = rulerTop / 2;
   group.add(mast);
-  for (let h = 0; h <= rulerTop; h += 10) {
+  for (let h = 0; h <= rulerTop; h += h < 700 ? 10 : 50) {
     const major = h % 50 === 0;
     const tick = box(
       major ? 2.4 : 1.2,

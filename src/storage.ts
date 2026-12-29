@@ -1,4 +1,10 @@
 import {
+  ascentContract,
+  ascentCutoffOptions,
+  ascentTimeout,
+  type AscentPlan,
+} from "./game/ascent";
+import {
   cutoffOptions,
   flightHz,
   observationContract,
@@ -67,6 +73,31 @@ export function parse(text: string): Career {
       );
       check(o.observed <= r.t && r.t <= observationTimeout);
       check(["landed", "grounded", "timeout", "aborted"].includes(o.end));
+    }
+    if (r.ascent !== undefined) {
+      const a = r.ascent;
+      check(r.contract === ascentContract && a.kind === "ascent");
+      check(ascentCutoffOptions.includes(a.plannedCutoff));
+      check(
+        a.cutoffTick === null ||
+          (Number.isInteger(a.cutoffTick) &&
+            a.cutoffTick > 0 &&
+            (a.plannedCutoff === null ||
+              a.cutoffTick <= a.plannedCutoff * flightHz)),
+      );
+      check(
+        a.burnoutTick === null ||
+          (Number.isInteger(a.burnoutTick) &&
+            a.burnoutTick > 0 &&
+            a.burnoutTick <= ascentTimeout * flightHz),
+      );
+      check(
+        [a.apogee, a.peakSpeed, a.peakDrag, a.fuelLeft].every(
+          (v) => Number.isFinite(v) && v >= 0,
+        ),
+      );
+      check(r.t >= 0 && r.t <= ascentTimeout);
+      check(["landed", "grounded", "timeout", "aborted"].includes(a.end));
     }
     return { ...r, thrust, accurate: r.accurate === true };
   });
@@ -145,6 +176,7 @@ export type Unfinished = {
   mass: number;
   thrust: number;
   observation?: ObservationPlan & { tick: number };
+  ascent?: AscentPlan & { tick: number };
 };
 export function saveFlight(flight: Unfinished | null) {
   try {
@@ -177,6 +209,26 @@ export function loadFlight(): Unfinished | null {
             o.manualTick > 0 &&
             o.manualTick <= o.tick + 1 &&
             o.manualTick < o.plannedCutoff * flightHz),
+      );
+    } else if (x.ascent !== undefined) {
+      const a = x.ascent;
+      check(
+        x.contract === ascentContract &&
+          ascentCutoffOptions.includes(a.plannedCutoff),
+      );
+      check(
+        Number.isInteger(a.tick) &&
+          a.tick >= 0 &&
+          a.tick < ascentTimeout * flightHz,
+      );
+      check(Math.abs(a.tick / flightHz - x.t) < 1e-8);
+      check(
+        a.manualTick === undefined ||
+          (Number.isInteger(a.manualTick) &&
+            a.manualTick > 0 &&
+            a.manualTick <= a.tick + 1 &&
+            (a.plannedCutoff === null ||
+              a.manualTick < a.plannedCutoff * flightHz)),
       );
     } else check(x.t >= 0 && x.t < 10);
     return x;

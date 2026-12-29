@@ -1,3 +1,9 @@
+import {
+  ascentMinApogee,
+  ascentMinSpeed,
+  ascentWindow,
+  simulateAscent,
+} from "./game/ascent";
 import { validate } from "./game/domain";
 import {
   flightHz,
@@ -34,7 +40,7 @@ function reason(r: Report) {
   return `Thrust beat weight by ${num(r.thrust - weight)} N. Spread over ${num(mass)} kg, that is ${num(r.a, 2)} m/s² for ${num(r.t, 1)} seconds.`;
 }
 function engineNews(r: Report) {
-  if (!r.a) return "";
+  if (!r.a && !(r.ascent && r.ascent.apogee > 0)) return "";
   const off = (r.thrust / labelThrust(r.design.Engine) - 1) * 100;
   const name = lookup(r.design.Engine).part.name;
   return Math.abs(off) < 0.05
@@ -62,18 +68,45 @@ export function Debrief({
   const promoted = xp - report.xp < ranks[rank].xp;
   const next = ranks[rank + 1];
   const observation = report.observation;
-  const measured = observation?.apogee ?? report.h;
+  const ascent = report.ascent;
+  const measured = ascent?.apogee ?? observation?.apogee ?? report.h;
   const miss = Math.abs(report.predicted - measured);
   const effective =
     observation?.cutoffTick != null
       ? observation.cutoffTick / flightHz
       : undefined;
-  const mass = assemble(report.design).scenario.mass;
+  const ascentCutoff =
+    ascent?.cutoffTick != null
+      ? ascent.cutoffTick / flightHz
+      : ascent?.burnoutTick != null
+        ? ascent.burnoutTick / flightHz
+        : undefined;
+  const built = assemble(report.design);
+  const mass = built.scenario.mass;
   const path =
     observation &&
     observationTrajectory(
       validate(mass, report.thrust),
       effective ?? observation.plannedCutoff,
+    );
+  const ascentPath =
+    ascent &&
+    simulateAscent(
+      {
+        mass,
+        thrust: report.thrust,
+        propellant: built.propellant,
+        burnRate: built.burnRate,
+        dragArea: built.dragArea,
+      },
+      {
+        plannedCutoff: ascent.plannedCutoff,
+        ...(ascent.cutoffTick != null &&
+        (ascent.plannedCutoff === null ||
+          ascent.cutoffTick < ascent.plannedCutoff * flightHz)
+          ? { manualTick: ascent.cutoffTick }
+          : {}),
+      },
     );
   const previous =
     observation &&
@@ -81,6 +114,12 @@ export function Debrief({
       (r) => r !== report && r.contract === report.contract && r.observation,
     );
   const prior = previous && previous.observation;
+  const previousAscent =
+    ascent &&
+    career.log.find(
+      (r) => r !== report && r.contract === report.contract && r.ascent,
+    );
+  const priorAscent = previousAscent && previousAscent.ascent;
   const checks = observation
     ? [
         {
@@ -94,11 +133,35 @@ export function Debrief({
           met: observation.peakLoad <= loadLimit,
         },
       ]
-    : [];
+    : ascent
+      ? [
+          {
+            label: `Apogee at least ${ascentMinApogee} m`,
+            value: num(ascent.apogee, 1) + " m",
+            met: ascent.apogee >= ascentMinApogee,
+          },
+          {
+            label: `Peak speed at least ${ascentMinSpeed} m/s`,
+            value: num(ascent.peakSpeed, 1) + " m/s",
+            met: ascent.peakSpeed >= ascentMinSpeed,
+          },
+          {
+            label: `Touchdown within ${ascentWindow} s`,
+            value:
+              ascent.end === "landed"
+                ? num(report.t, 2) + " s"
+                : ascent.end === "timeout"
+                  ? ">60 s"
+                  : "Did not land",
+            met: ascent.end === "landed" && report.t <= ascentWindow,
+          },
+        ]
+      : [];
   const won = report.outcome === "success";
   const flew = report.outcome !== "aborted";
   const tolerance = backgrounds[career.background].tolerance * 100;
   const goal = contract.goals.find((g) => g.key === "h");
+  const burned = ascent ? built.propellant - ascent.fuelLeft : 0;
   return (
     <Shell at="" career>
       <main className="page debrief">
@@ -119,15 +182,22 @@ export function Debrief({
               <b className="st wa">▲ No result</b>
             )}{" "}
             Called {num(report.predicted, 1)} m.{" "}
-            {observation ? "Apogee" : "Flown altitude"} {num(measured, 1)} m.
+            {observation || ascent ? "Apogee" : "Flown altitude"}{" "}
+            {num(measured, 1)} m.
           </p>
           <div className="sheet">
             <CallChart
               call={report.predicted}
               a={report.a}
               t={report.t}
-              goal={observation ? observationFloor : (goal?.min ?? goal?.max)}
-              most={!observation && goal?.min === undefined}
+              goal={
+                observation
+                  ? observationFloor
+                  : ascent
+                    ? ascentMinApogee
+                    : (goal?.min ?? goal?.max)
+              }
+              most={!observation && !ascent && goal?.min === undefined}
               trajectory={
                 path
                   ? {
@@ -135,7 +205,13 @@ export function Debrief({
                       peakTime: path.apexTime,
                       cutoff: effective,
                     }
-                  : undefined
+                  : ascentPath
+                    ? {
+                        altitude: (t) => ascentPath.altitude(t),
+                        peakTime: ascentPath.peakTime,
+                        cutoff: ascentCutoff,
+                      }
+                    : undefined
               }
             />
           </div>
@@ -207,7 +283,17 @@ export function Debrief({
                         : !checks[0].met
                           ? "The imager ran out of time above the floor. Try a later cutoff."
                           : "Iris completed the observation without exceeding its load limit."
-                  : reason(report)}{" "}
+                  : ascent
+                    ? ascent.end === "timeout"
+                      ? "The rocket stayed aloft past 60 s. Cut thrust earlier to return inside the weather window."
+                      : ascent.end === "grounded"
+                        ? "The stack never left the pad before cutoff or burnout."
+                        : !checks[2].met
+                          ? `You climbed too high and touched down at ${num(report.t, 1)} s, past the ${ascentWindow} s window. Cut thrust earlier or trim extra tank mass.`
+                          : !checks[0].met || !checks[1].met
+                            ? `Peak drag reached ${num(ascent.peakDrag / 1000, 1)} kN and the rocket fell short of the sprint target. Try a lighter tank, a lower-drag fairing, or a slightly longer burn.`
+                            : `Burned ${num(burned)} kg of fuel, peaked at ${num(ascent.peakDrag / 1000, 1)} kN of drag, and returned inside the ${ascentWindow} s window.`
+                    : reason(report)}{" "}
                 {engineNews(report)}
               </p>
               <Portrait from={contract.from} size={48} />
@@ -264,6 +350,75 @@ export function Debrief({
               ) : (
                 <p>
                   First observation attempt. The next debrief will compare its
+                  results with this run.
+                </p>
+              )}
+            </section>
+          )}
+          {ascent && (
+            <section aria-label="Attempt comparison">
+              <h2>Flight diagnostics</h2>
+              <p>
+                Planned cutoff:{" "}
+                {ascent.plannedCutoff === null
+                  ? "Burnout"
+                  : `${num(ascent.plannedCutoff, 2)} s`}
+                .{" "}
+                {ascent.cutoffTick != null
+                  ? `Engine cut at ${num(ascent.cutoffTick / flightHz, 2)} s.`
+                  : ascent.burnoutTick != null
+                    ? `Tank ran dry at ${num(ascent.burnoutTick / flightHz, 2)} s.`
+                    : "Engine never shut down."}{" "}
+                Fuel left: {num(ascent.fuelLeft)} kg · Peak drag:{" "}
+                {num(ascent.peakDrag / 1000, 1)} kN.
+              </p>
+              {previousAscent && priorAscent ? (
+                <dl className="observation-comparison">
+                  <div>
+                    <dt>Previous stack</dt>
+                    <dd>
+                      {num(assemble(previousAscent.design).scenario.mass)} kg ·{" "}
+                      {lookup(previousAscent.design.Body).part.name} ·{" "}
+                      {lookup(previousAscent.design.Engine).part.name}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Current stack</dt>
+                    <dd>
+                      {num(mass)} kg · {lookup(report.design.Body).part.name} ·{" "}
+                      {lookup(report.design.Engine).part.name}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Apogee (previous → current)</dt>
+                    <dd>
+                      {num(priorAscent.apogee, 1)} → {num(ascent.apogee, 1)} m
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Peak speed (previous → current)</dt>
+                    <dd>
+                      {num(priorAscent.peakSpeed, 1)} →{" "}
+                      {num(ascent.peakSpeed, 1)} m/s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Touchdown (previous → current)</dt>
+                    <dd>
+                      {num(previousAscent.t, 1)} → {num(report.t, 1)} s
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Peak drag (previous → current)</dt>
+                    <dd>
+                      {num(priorAscent.peakDrag / 1000, 1)} →{" "}
+                      {num(ascent.peakDrag / 1000, 1)} kN
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p>
+                  First sprint attempt. The next debrief will compare its
                   results with this run.
                 </p>
               )}

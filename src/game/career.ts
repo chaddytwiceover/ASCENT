@@ -1,4 +1,10 @@
 import {
+  ascentContract,
+  ascentPass,
+  type AscentReport,
+  type AscentVehicle,
+} from "./ascent";
+import {
   defaultCutoff,
   loadLimit,
   observationContract,
@@ -125,17 +131,14 @@ export const contracts: Contract[] = [
     rp: 25,
   },
   {
-    id: "sprint",
+    id: ascentContract,
     title: "Sprint",
     from: "Juno Reyes, Range Operations",
     brief:
-      "Weather gives us one short window. I need a rocket past 500 metres in 10 seconds and moving at 100 m/s or better. Bring a bigger engine.",
+      "Weather gives us a 36-second window. Clear 900 metres and hit 100 m/s, then touch down before the window closes. Fuel burns off as you climb and air drag fights back — plan your cutoff or call it live. Bring a bigger engine.",
     win: "Window's closed and we made it with time to spare.",
-    loss: "Too slow. The weather won't wait for us.",
-    goals: [
-      { key: "h", min: 500 },
-      { key: "v", min: 100 },
-    ],
+    loss: "Missed the window or fell short. Check your mass, drag, and cutoff.",
+    goals: [],
     carry: [],
     xp: 150,
     rp: 50,
@@ -176,6 +179,7 @@ export function lookup(id: string) {
 
 export type Report = {
   observation?: ObservationReport;
+  ascent?: AscentReport;
   contract: string;
   design: Design;
   /** What the engine really delivered, in newtons. */
@@ -296,6 +300,20 @@ export function flightScenario(career: Career, contract: Contract): Scenario {
   const { mass } = assemble(career.design).scenario;
   return validate(mass, engineBench(career, contract.id).thrust);
 }
+/** Full vehicle parameters for variable-mass + drag flights. */
+export function flightVehicle(
+  career: Career,
+  contract: Contract,
+): AscentVehicle {
+  const built = assemble(career.design);
+  return {
+    mass: built.scenario.mass,
+    thrust: engineBench(career, contract.id).thrust,
+    propellant: built.propellant,
+    burnRate: built.burnRate,
+    dragArea: built.dragArea,
+  };
+}
 /** The best the player can know about the fitted engine's thrust. */
 export function knownThrust(career: Career, contract: Contract): Estimate {
   const { samples, thrust } = engineBench(career, contract.id);
@@ -305,7 +323,7 @@ export function knownThrust(career: Career, contract: Contract): Estimate {
       r.contract === contract.id &&
       r.design.Engine === engine &&
       r.thrust === thrust &&
-      r.a > 0,
+      (r.a > 0 || (r.ascent !== undefined && r.ascent.apogee > 0)),
   );
   return flown
     ? { thrust, error: 0, source: "flight" }
@@ -369,11 +387,14 @@ export function settle(
   const { a } = forces(flight.scenario);
   const finished = flight.status === "Complete";
   const observation = flight.observation;
+  const ascent = flight.ascent;
   const matched =
     contract.id === observationContract
       ? !!observation && observationPass(observation)
-      : contract.goals.every((g) => meets(g, { h, v, a }));
-  const measured = observation?.apogee ?? h;
+      : contract.id === ascentContract
+        ? !!ascent && ascentPass(ascent, t)
+        : contract.goals.every((g) => meets(g, { h, v, a }));
+  const measured = ascent?.apogee ?? observation?.apogee ?? h;
   const outcome = !finished ? "aborted" : matched ? "success" : "missed";
   const accurate =
     finished &&
@@ -385,9 +406,13 @@ export function settle(
       r.contract === contract.id &&
       r.thrust === thrust &&
       assemble(r.design).scenario.mass === mass &&
-      (observation
-        ? r.observation?.cutoffTick === observation.cutoffTick
-        : !r.observation),
+      (ascent
+        ? r.ascent?.cutoffTick === ascent.cutoffTick &&
+          r.ascent?.burnoutTick === ascent.burnoutTick &&
+          same(r.design, career.design)
+        : observation
+          ? r.observation?.cutoffTick === observation.cutoffTick
+          : !r.observation && !r.ascent),
   );
   const first =
     outcome === "success" && !career.completed.includes(contract.id);
@@ -398,6 +423,7 @@ export function settle(
     !career.bonuses.includes(contract.id);
   const report: Report = {
     ...(observation ? { observation } : {}),
+    ...(ascent ? { ascent } : {}),
     contract: contract.id,
     design: career.design,
     thrust,
@@ -421,7 +447,8 @@ export function settle(
           x.contract === r.contract &&
           same(x.design, r.design) &&
           x.thrust === r.thrust &&
-          x.observation?.cutoffTick === r.observation?.cutoffTick,
+          x.observation?.cutoffTick === r.observation?.cutoffTick &&
+          x.ascent?.cutoffTick === r.ascent?.cutoffTick,
       ) === i,
   );
   return {

@@ -145,6 +145,9 @@ export function Workbench({
                   <b>{p.name}</b>
                   <em>{num(p.mass)} kg</em>
                   {p.thrust > 0 && <em>{p.thrust / 1000} kN</em>}
+                  {p.propellant > 0 && <em>{num(p.propellant)} kg fuel</em>}
+                  {p.burnRate > 0 && <em>{num(p.burnRate)} kg/s</em>}
+                  {p.dragArea > 0 && <em>CdA {num(p.dragArea, 2)} m²</em>}
                 </button>
                 {extra}
               </div>
